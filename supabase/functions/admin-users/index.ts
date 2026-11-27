@@ -45,7 +45,8 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "Not logged in" }, 401);
 
   const admin = createClient(url, service, { auth: { persistSession: false } });
-  const { data: me } = await admin.from("people").select("id, app_roles").eq("user_id", user.id).maybeSingle();
+  const { data: me, error: meErr } = await admin.from("people").select("id, app_roles").eq("user_id", user.id).maybeSingle();
+  if (meErr) return json({ error: "Database error: " + meErr.message }, 500);
   if (!me?.app_roles?.includes("owner")) return json({ error: "Only owners can manage logins" }, 403);
 
   let body: { action?: string; person_id?: string; username?: string };
