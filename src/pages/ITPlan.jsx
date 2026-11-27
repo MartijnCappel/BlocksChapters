@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { supabase, IT_TYPES, IT_TYPE_LABEL, IMPACT, PRIORITY, PRIORITY_IT, BLOCK_CODES, RAG_LABEL, PLANS, fmt, today, byRelevance } from '../lib.js'
+import { supabase, IT_TYPES, IT_TYPE_LABEL, IMPACT, IMPACT_RM, PRIORITY, PRIORITY_IT, BLOCK_CODES, RAG_LABEL, PLANS, fmt, today, byRelevance } from '../lib.js'
 import { useApp, Dialog, Empty, Impact, Rag, RagPicker, link } from '../ui.jsx'
 
 const IMPACT_ORDER = Object.fromEntries(IMPACT.map((v, i) => [v, i]))
-const PRIO_ORDER = { M: 0, S: 1, C: 2, W: 3 }
+const PRIO_ORDER = { 0: 0, 1: 1, 2: 2, 3: 3 }
 const prioList = plan => plan === 'roadmap' ? PRIORITY : PRIORITY_IT
 export const Priority = ({ v, plan = 'roadmap' }) => v
   ? <span className={'prio ' + (plan === 'roadmap' ? 'p' : 'h') + v} title={prioList(plan).find(p => p[0] === v)?.[1]}>{v}</span>
@@ -159,7 +159,7 @@ function PlanOverview({ plan }) {
         {d.perms.assignAnyBlock(plan) && <button className="btn" onClick={() => setOpen('new')}>New item</button>}
       </div>
       <div className="legend">
-        {road && <span>Priority: M must · S should · C could · W won't</span>}
+        {plan === 'roadmap' && <span>Priority 0–3 · Impact S / M / H</span>}
         {plan === 'it' && <span>Priority: H high · M medium · L low</span>}
         {plan === 'it' && <span>Block status: ? to check · Y yes · N no · C … (as in the sheet)</span>}
         <span><i className="rag Green" />Green</span><span><i className="rag Amber" />Amber</span><span><i className="rag Red" />Red</span><span><i className="rag Black" />Finished</span><span><i className="rag" />Not rated</span><span>· not assigned</span>
@@ -201,11 +201,11 @@ function SheetTable({ plan, list, blocks, finished, onOpen }) {
   return (
     <div className="scroll"><table className="roadmap">
       <thead><tr>{road
-        ? <><th>Sub-topic</th><th>Outcome</th><th>Leading block</th><th>Executive owner</th><th className="center">Priority</th><th>Due date</th><th className="center">RAG</th><th>Impacted teams</th></>
+        ? <><th>Sub-topic</th><th>Outcome</th><th>Leading block</th><th>Executive owner</th><th className="center">Priority</th><th className="center">Impact</th><th>Due date</th><th className="center">RAG</th><th>Impacted teams</th></>
         : <><th>Item</th><th>General information</th><th>Platform</th><th className="center">Priority</th><th>Due date</th><th>Blocks affected</th></>}</tr></thead>
       <tbody>
         {order.map(theme => (<Fragment key={theme}>
-          <tr className="group theme"><td colSpan={road ? 8 : 6}>{theme} · {groups[theme].length}</td></tr>
+          <tr className="group theme"><td colSpan={road ? 9 : 6}>{theme} · {groups[theme].length}</td></tr>
           {groups[theme].sort((a, b) => (po[a.priority] ?? 9) - (po[b.priority] ?? 9) || (a.due_date || '9').localeCompare(b.due_date || '9')).map(i => {
             const a = d.itb.filter(x => x.item_id === i.id).sort((x, y) => blockOrder[x.block_id] - blockOrder[y.block_id])
             const mine = a.some(x => d.rel.block(x.block_id)) || (i.leading_block_id && d.rel.block(i.leading_block_id))
@@ -228,7 +228,8 @@ function SheetTable({ plan, list, blocks, finished, onOpen }) {
                 <td data-l="Leading block">{i.leading_block_id ? <span className="blk lead">{bname(i.leading_block_id)}</span> : '—'}</td>
                 <td data-l="Executive owner">{i.exec_owner || '—'}</td>
                 <td data-l="Priority" className="center"><Priority v={i.priority} /></td>
-                <td data-l="Due date" className="nowrap"><Due due={i.due_date} done={finished(i)} /></td>
+                <td data-l="Impact" className="center"><Impact v={i.impact} /></td>
+                <td data-l="Due date" className="nowrap"><DueOrNote i={i} done={finished(i)} /></td>
                 <td data-l="RAG" className="center"><span className={'rag big-dot ' + (i.rag || '')} title={i.rag ? RAG_LABEL[i.rag] : 'No RAG yet'} /></td>
                 <td data-l="Impacted teams">
                   <span className="blks">{a.map(x => <span key={x.block_id} className="blk" title={`${bname(x.block_id)}: ${x.rag ? RAG_LABEL[x.rag] : 'not rated'}${x.note ? ' — ' + x.note : ''}`}><i className={'rag ' + (x.rag || '')} />{bname(x.block_id)}</span>)}</span>
@@ -267,8 +268,9 @@ export function ItemDialog({ item: initial, onClose, blockId }) {
           <dt>Outcome</dt><dd>{item.outcome || '—'}</dd>
           <dt>Leading block</dt><dd>{item.leading_block_id ? bname(item.leading_block_id) : '—'}</dd>
           <dt>Executive owner</dt><dd>{item.exec_owner || '—'}</dd>
-          <dt>Priority</dt><dd><Priority v={item.priority} /> {PRIORITY.find(p => p[0] === item.priority)?.[1] || ''}</dd>
-          <dt>Due date</dt><dd><Due due={item.due_date} done={item.rag === 'Black'} /></dd>
+          <dt>Priority</dt><dd><Priority v={item.priority} /></dd>
+          <dt>Impact</dt><dd><Impact v={item.impact} /></dd>
+          <dt>Due date</dt><dd><DueOrNote i={item} done={item.rag === 'Black'} /></dd>
           <dt>Impacted teams</dt><dd>{asg.map(a => bname(a.block_id)).join(', ') || '—'}{item.impacted_note ? (asg.length ? ' · ' : '') + item.impacted_note : ''}</dd>
           <dt>RAG</dt><dd className="ragline"><RagPicker value={item.rag} disabled={!d.perms.editItem(item)} label="Overall RAG" onPick={setOverall} /> <span className="note">{item.rag ? RAG_LABEL[item.rag] : 'not set'} · overall status of this item</span></dd>
         </dl>
@@ -397,10 +399,10 @@ export function ItemForm({ item, onClose, onDeleted, preset = [], plan: planProp
   const anyBlock = d.perms.assignAnyBlock(plan)
   const choosable = d.blocks.filter(b => anyBlock || (road && d.perms.planRoadmap(b.id)))
   const itp = plan === 'it'
-  const [f, setF] = useState({ title: item?.title || '', type: item ? item.type || '' : '', impact: item ? item.impact || '' : (itp ? '' : 'M'), due_date: item?.due_date || '', description: item?.description || '',
+  const [f, setF] = useState({ title: item?.title || '', type: item ? item.type || '' : '', impact: item ? item.impact || '' : (road && !strategic ? 'M' : ''), due_date: item?.due_date || '', description: item?.description || '',
     platform: item?.platform || '', due_note: item?.due_note || '',
     theme: item?.theme || '', outcome: item?.outcome || '', leading_block_id: item?.leading_block_id || (strategic && !item && preset.length === 1 ? preset[0] : ''),
-    exec_owner: item?.exec_owner || '', priority: item?.priority || (strategic ? 'S' : ''), impacted_note: item?.impacted_note || '' })
+    exec_owner: item?.exec_owner || '', priority: item?.priority || '', impacted_note: item?.impacted_note || '' })
   const themes = [...new Set(d.items.filter(i => i.plan === plan).map(i => i.theme).filter(Boolean))].sort()
   const platforms = [...new Set(['Not specified', 'All relevant IT assets', ...d.items.map(i => i.platform).filter(Boolean)])]
   const current = item ? d.itb.filter(a => a.item_id === item.id) : []
@@ -416,10 +418,10 @@ export function ItemForm({ item, onClose, onDeleted, preset = [], plan: planProp
     setBusy(true)
     // The leading block is always one of the impacted blocks, so it can rate and keep notes
     if (strategic && f.leading_block_id && choosable.some(b => b.id === f.leading_block_id)) sel.add(f.leading_block_id)
-    const body = { title: f.title.trim(), plan, type: road ? null : f.type || null, impact: strategic ? null : f.impact || null, due_date: f.due_date || null, description: f.description || null,
+    const body = { title: f.title.trim(), plan, type: road ? null : f.type || null, impact: f.impact || null, due_date: f.due_date || null, description: f.description || null,
       ...(itp ? { theme: f.theme.trim() || null, platform: f.platform.trim() || null, priority: f.priority || null, due_note: f.due_date ? null : f.due_note.trim() || null, impacted_note: f.impacted_note.trim() || null } : {}),
       ...(strategic ? { theme: f.theme.trim() || null, outcome: f.outcome.trim() || null, leading_block_id: f.leading_block_id || null, exec_owner: f.exec_owner.trim() || null,
-        priority: f.priority || null, impacted_note: f.impacted_note.trim() || null } : {}) }
+        priority: f.priority || null, due_note: f.due_date ? null : f.due_note.trim() || null, impacted_note: f.impacted_note.trim() || null } : {}) }
     let id = item?.id
     if (item) {
       if (!await d.run(supabase.from('it_items').update(body).eq('id', id).select('id'), null, { expectRows: true, reloadAfter: false })) return setBusy(false)
@@ -465,7 +467,14 @@ export function ItemForm({ item, onClose, onDeleted, preset = [], plan: planProp
             <div className="seg" role="radiogroup" aria-label="Priority">{PRIORITY.map(([k, l]) => (
               <button type="button" key={k} role="radio" aria-checked={f.priority === k} title={l} onClick={() => set('priority', f.priority === k ? '' : k)}>{k}</button>
             ))}</div>
-            <span className="note">M must · S should · C could · W won't</span>
+            <span className="note">0–3 · click again to clear</span>
+          </div>
+          <div className="f"><span>Impact</span>
+            <div className="seg" role="group" aria-label="Impact">{IMPACT_RM.map(v => {
+              const parts = f.impact ? f.impact.split('/') : []
+              return <button type="button" key={v} aria-pressed={parts.includes(v)} onClick={() => set('impact', (parts.includes(v) ? parts.filter(x => x !== v) : IMPACT_RM.filter(x => x === v || parts.includes(x))).join('/'))}>{v}</button>
+            })}</div>
+            <span className="note">Choose one, or two for a range such as S/M</span>
           </div>
         </>}
         {itp && <>
@@ -482,7 +491,7 @@ export function ItemForm({ item, onClose, onDeleted, preset = [], plan: planProp
         </>}
         {!road && <label className="f"><span>Type (optional)</span><select value={f.type} onChange={e => set('type', e.target.value)}><option value="">—</option>{IT_TYPES.map(x => <option key={x} value={x}>{IT_TYPE_LABEL[x]}</option>)}</select></label>}
         <label className="f"><span>{road && !strategic ? 'Date' : 'Due date'}</span><input type="date" value={f.due_date} onChange={e => set('due_date', e.target.value)} required={road && !strategic} /></label>
-        {itp && !f.due_date && <label className="f"><span>No date? Describe it</span>
+        {(itp || strategic) && !f.due_date && <label className="f"><span>No date? Describe it</span>
           <input list="due-notes" value={f.due_note} onChange={e => set('due_note', e.target.value)} placeholder="e.g. Unknown/TBD or Periodic" />
           <datalist id="due-notes"><option value="Unknown/TBD" /><option value="Periodic" /></datalist></label>}
         {!strategic && <div className="f wide"><span>{itp ? 'Impact (optional)' : 'Impact'}</span>

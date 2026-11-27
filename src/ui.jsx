@@ -7,7 +7,7 @@ export const useApp = () => useContext(AppCtx)
 export const OrgTag = ({ org }) => org ? <span className={'org ' + (org === 'TCS' ? 'tcs' : 'abn')}>{org}</span> : null
 export const Pill = ({ children, tone }) => <span className={'pill ' + cls(tone ?? children)}>{children}</span>
 export const Rag = ({ rag }) => <span className={'rag ' + (rag || '')} title={'RAG: ' + (rag || 'not set')} />
-export const Impact = ({ v }) => v ? <span className={'impact i' + v} title={'Impact ' + v}>{v}</span> : <span className="impact none" title="Impact not set">–</span>
+export const Impact = ({ v }) => v ? <span className={'impact i' + v.split('/').pop()} title={'Impact ' + v}>{v}</span> : <span className="impact none" title="Impact not set">–</span>
 
 // RAG dot that opens a small picker; grey = not rated
 export function RagPicker({ value, onPick, disabled, label = 'Rating' }) {

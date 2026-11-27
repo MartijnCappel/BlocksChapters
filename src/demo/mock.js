@@ -133,7 +133,7 @@ function beforeWrite(t, row, old) {
   }
   if (t === 'it_items' && !String(row.title || '').trim()) return 'Title is required'
   if (t === 'it_items' && row.plan !== 'it' && row.type) return 'Only IT Plan items have a type'
-  if (t === 'it_items' && row.priority && !(row.plan === 'roadmap' ? ['M', 'S', 'C', 'W'] : ['H', 'M', 'L']).includes(row.priority)) return row.plan === 'roadmap' ? 'Priority must be M, S, C or W' : 'Priority must be H, M or L'
+  if (t === 'it_items' && row.priority && !(row.plan === 'roadmap' ? ['0', '1', '2', '3'] : ['H', 'M', 'L']).includes(row.priority)) return row.plan === 'roadmap' ? 'Priority must be 0, 1, 2 or 3' : 'Priority must be H, M or L'
   if (t === 'people' && old && uid()) {
     if (!isOwner()) { row.app_roles = old.app_roles; row.user_id = old.user_id; row.username = old.username }
     if (!managePeople()) { row.org = old.org; row.func = old.func; row.active = old.active; row.must_change_password = old.must_change_password && row.must_change_password }

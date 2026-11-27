@@ -213,6 +213,7 @@ tr.group td { padding: 14px 10px 6px; font-size: 13px; font-weight: 600; color: 
 .impact.iXS, .impact.iS { color: light-dark(#4a6b5c, #9fc7b2) }
 .impact.iM { color: light-dark(#8a6400, #f0b437) }
 .impact.iL { color: light-dark(#b4501f, #ff9a66); background: light-dark(#fff1e8, #2f1a0e) }
+.impact.iH { color: #fff; background: var(--red); border-color: var(--red) }
 .impact.iXL { color: #fff; background: var(--red); border-color: var(--red) }
 .impact.none { border-style: dashed }
 .due { font-size: 12.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums }
@@ -263,7 +264,7 @@ tr.group td { padding: 14px 10px 6px; font-size: 13px; font-weight: 600; color: 
 .seg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: fit-content }
 .seg button { min-height: 44px; min-width: 52px; border: 0; border-right: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 15px Inter, sans-serif; cursor: pointer }
 .seg button:last-child { border-right: 0 }
-.seg button[aria-checked=true] { background: var(--ink); color: var(--bg) }
+.seg button[aria-checked=true], .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg) }
 .checks { display: flex; flex-wrap: wrap; gap: 8px }
 .checkchip { display: inline-flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; font-size: 14px; color: var(--ink) }
 .checkchip.on { border-color: var(--g); background: var(--mine) }
@@ -314,7 +315,7 @@ h1 { font-weight: 700 } h2, h3 { font-weight: 600 }
 .btn.ghost:hover:not(:disabled) { background: var(--mist); border-color: var(--brand) }
 .btn.danger, .btn.danger:hover:not(:disabled) { background: transparent; color: var(--red); border-color: var(--red) }
 .scale button[aria-pressed=true] { background: var(--brand-dk); border-color: var(--brand-dk); color: #fff }
-.seg button[aria-checked=true] { background: var(--brand-dk); color: #fff }
+.seg button[aria-checked=true], .seg button[aria-pressed=true] { background: var(--brand-dk); color: #fff }
 .lab { background: var(--brand-ink); color: var(--bg) }
 .pill { background: var(--mint) }
 .card:hover, .graph:hover, .brag:hover { border-color: var(--brand) }
@@ -368,6 +369,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .prio.pM { color: #fff; background: var(--brand-dk); border-color: var(--brand-dk) }
 .prio.pS { color: var(--brand-dk); background: var(--mint) }
 .prio.pC { color: var(--mute) }
+.prio.p0 { color: #fff; background: var(--red); border-color: var(--red) }
+.prio.p1 { color: #fff; background: var(--brand-dk); border-color: var(--brand-dk) }
+.prio.p2 { color: var(--brand-dk); background: var(--mint) }
+.prio.p3 { color: var(--mute) }
 .prio.pW { color: var(--mute); border-style: dashed }
 .prio.none { color: var(--mute); border-style: dashed }
 .roadmap th, .roadmap td { white-space: normal; vertical-align: top }

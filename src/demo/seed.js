@@ -163,10 +163,10 @@ export function seed() {
   ]
   // Strategic Roadmap: [id, sub-topic, theme, outcome, leading block, executive owner, priority, due offset|null, impacted note, overall RAG, [[block, rag, by, hist]]]
   const RM = [
-    ['rm1', 'UK Residents', 'Wealth Products / Regulatory', 'Regulatory compliance for UK residents', null, 'Erno', 'S', null, 'Core / CDR / CAI as applicable', null,
+    ['rm1', 'UK Residents', 'Wealth Products / Regulatory', 'Regulatory compliance for UK residents', null, 'Erno', null, null, 'Core / CDR / CAI as applicable', null,
       [['b1', null, null, []], ['b2', null, null, []], ['b3', null, null, []], ['b4', null, null, []]]],
-    ['rm2', 'Tefra C/D', 'Wealth Products / Regulatory', 'TEFRA compliance', null, 'Erno', 'S', null, 'Multiple Wealth teams', null, []],
-    ['rm3', 'Further roll-out Market Impact API', 'Wealth Products / Regulatory', 'Extend Market Impact API adoption', 'b2', null, 'S', null, null, null, [['b2', null, null, []]]],
+    ['rm2', 'Tefra C/D', 'Wealth Products / Regulatory', 'TEFRA compliance', null, 'Erno', null, null, 'Multiple Wealth teams', null, []],
+    ['rm3', 'Further roll-out Market Impact API', 'Wealth Products / Regulatory', 'Extend Market Impact API adoption', 'b2', null, null, null, null, null, [['b2', null, null, []]]],
   ]
   // Important milestones: same shape as roadmap items, usually for one block
   const MS = [

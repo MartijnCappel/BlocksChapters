@@ -31,8 +31,10 @@ export const PLANS = {
 }
 export const IT_TYPE_LABEL = { LCM: 'Lifecycle management', KLO: 'Keep the lights on', 'Tech debt': 'Technical debt' }
 export const IMPACT = ['XS', 'S', 'M', 'L', 'XL']
-// Strategic Roadmap priority (MoSCoW)
-export const PRIORITY = [['M', 'Must have'], ['S', 'Should have'], ['C', 'Could have'], ['W', "Won't have (now)"]]
+// Strategic Roadmap priority as in the sheet: 0-3
+export const PRIORITY = [['0', 'Priority 0'], ['1', 'Priority 1'], ['2', 'Priority 2'], ['3', 'Priority 3']]
+// Strategic Roadmap impact as in the sheet: S, M, H or a range such as S/M
+export const IMPACT_RM = ['S', 'M', 'H']
 // IT Plan priority
 export const PRIORITY_IT = [['H', 'High'], ['M', 'Medium'], ['L', 'Low']]
 // Short status per block in the IT Plan sheet (free text; these are suggestions)

@@ -93,7 +93,7 @@ create table public.it_items (
   plan text not null default 'it' check (plan in ('it','roadmap','milestone')),
   title text not null check (length(trim(title)) > 0),
   type text check (type in ('LCM','KLO','Tech debt')),
-  impact text check (impact in ('XS','S','M','L','XL')),
+  impact text,               -- XS-XL; Strategic Roadmap: S, M, H or a range such as S/M
   due_date date,
   description text,
   -- Sheet fields. Strategic Roadmap: sub-topic = title, theme = Strategic Theme.
@@ -103,7 +103,7 @@ create table public.it_items (
   leading_block_id uuid references public.blocks(id) on delete set null,   -- roadmap: Leading Block
   exec_owner text,           -- roadmap: Executive Owner (free text: may be someone outside the app)
   platform text,             -- IT Plan: Platform
-  priority text,             -- roadmap: MoSCoW (M/S/C/W); IT Plan: H/M/L
+  priority text,             -- roadmap: 0-3; IT Plan: H/M/L
   due_note text,             -- when there is no date: 'Unknown/TBD', 'Periodic', ...
   impacted_note text,        -- extra text next to the impacted/affected blocks, e.g. 'as applicable'
   rag text check (rag in ('Green','Amber','Red','Black')),  -- roadmap: overall status of the item
@@ -111,7 +111,8 @@ create table public.it_items (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (plan = 'it' or type is null),
-  check (priority is null or (plan = 'roadmap' and priority in ('M','S','C','W')) or (plan <> 'roadmap' and priority in ('H','M','L')))
+  constraint it_items_priority_check check (priority is null or (plan = 'roadmap' and priority in ('0','1','2','3')) or (plan <> 'roadmap' and priority in ('H','M','L'))),
+  constraint it_items_impact_check check (impact is null or (plan = 'roadmap' and impact ~ '^[SMH](/[SMH])*$') or (plan <> 'roadmap' and impact in ('XS','S','M','L','XL')))
 );
 
 -- Assignment of an item to a block, with that block's rating

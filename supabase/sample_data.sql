@@ -81,10 +81,10 @@ select c.id, g.title, g.owner, g.impact, g.due::date, g.rag from (values
   ('Cloud & DevOps', 'Azure certification for all members', 'Deepa Krishnan', 'L', '2027-06-30', 'Amber')
 ) g(chapter, title, owner, impact, due, rag) join chapters c on c.name = g.chapter;
 
--- Strategic Roadmap fields: theme, outcome, executive owner, priority (MoSCoW), impacted teams note
-update it_items set theme = 'Wealth Products / Regulatory', outcome = 'Faster payments for corporate clients', exec_owner = 'Erno', priority = 'S',
+-- Strategic Roadmap fields: theme, outcome, executive owner, priority (0-3), impact (S/M/H), impacted teams note
+update it_items set theme = 'Wealth Products / Regulatory', outcome = 'Faster payments for corporate clients', exec_owner = 'Erno', priority = '1', impact = 'S',
   leading_block_id = (select id from blocks where name = 'Payments Hub') where title = 'Request-to-pay pilot';
-update it_items set theme = 'Client Onboarding', outcome = 'Digital onboarding for small business clients', priority = 'M',
+update it_items set theme = 'Client Onboarding', outcome = 'Digital onboarding for small business clients', priority = '0', impact = 'M',
   leading_block_id = (select id from blocks where name = 'Customer Onboarding') where title = 'Business onboarding flow';
-update it_items set theme = 'Wealth Products / Advice', outcome = 'Robo-advice for private banking clients', priority = 'C', impacted_note = 'Multiple Wealth teams'
+update it_items set theme = 'Wealth Products / Advice', outcome = 'Robo-advice for private banking clients', priority = '2', impact = 'H', impacted_note = 'Multiple Wealth teams'
   where title = 'Robo-advice MVP';
