@@ -185,65 +185,191 @@ function PlanOverview({ plan }) {
   </>)
 }
 
-// Overview laid out like the sheets: Strategic Roadmap grouped by Strategic Theme, IT Plan by Overall topic
+// Overview laid out like the sheets: Strategic Roadmap grouped by Strategic Theme, IT Plan by Overall topic.
+// Every column header opens a menu to sort on that column (choose again to reverse) and to filter on its values.
 const PRIO_IT_ORDER = { H: 0, M: 1, L: 2 }
+const DUE_GROUP = { over: 'Overdue', near: 'Within 3 months', far: 'Later' }
+const EMPTY = '(empty)'
+const cmp = (a, b) => a == null && b == null ? 0 : a == null ? 1 : b == null ? -1
+  : typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
+
+function sheetColumns(plan, d, finished) {
+  const road = plan === 'roadmap'
+  const po = road ? PRIO_ORDER : PRIO_IT_ORDER
+  const bname = id => d.blocks.find(b => b.id === id)?.name
+  const pos = Object.fromEntries(d.blocks.map((b, i) => [b.name, i]))
+  const blocksOf = i => d.itb.filter(x => x.item_id === i.id).map(x => bname(x.block_id)).filter(Boolean)
+  const due = {
+    key: 'due', label: 'Due date',
+    values: i => [i.due_date ? (finished(i) ? 'Finished' : DUE_GROUP[dueState(i.due_date)]) : (i.due_note || 'No due date')],
+    order: ['Overdue', 'Within 3 months', 'Later', 'Finished'],
+    sort: i => i.due_date || (i.due_note ? '9999 ' + i.due_note : null),
+  }
+  const prio = { key: 'priority', label: 'Priority', center: true, values: i => [i.priority || EMPTY], order: Object.keys(po), sort: i => po[i.priority] ?? null }
+  const text = (key, label, get) => ({ key, label, values: i => [get(i) || EMPTY], sort: i => get(i) || null })
+  const blocks = (key, label) => ({
+    key, label, values: i => { const b = blocksOf(i); return b.length ? b : ['No block'] },
+    order: [...d.blocks].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name)).map(b => b.name),
+    sort: i => blocksOf(i).length || null,
+  })
+  const theme = text('theme', road ? 'Strategic theme' : 'Overall topic', i => i.theme)
+  return road ? [
+    text('title', 'Sub-topic', i => i.title), text('outcome', 'Outcome', i => i.outcome),
+    { ...text('lead', 'Leading block', i => bname(i.leading_block_id)), sort: i => i.leading_block_id ? pos[bname(i.leading_block_id)] : null },
+    text('exec', 'Executive owner', i => i.exec_owner), prio,
+    { key: 'impact', label: 'Impact', center: true, values: i => [i.impact || EMPTY], sort: i => i.impact ? ({ S: 0, M: 1, H: 2 })[i.impact.split('/').pop()] + i.impact.length / 10 : null },
+    due,
+    { key: 'rag', label: 'RAG', center: true, values: i => [i.rag ? RAG_LABEL[i.rag] : 'No RAG yet'], order: ['Green', 'Amber', 'Red', 'Finished', 'No RAG yet'].map(r => RAG_LABEL[r] || r), sort: i => i.rag ? ['Red', 'Amber', 'Green', 'Black'].indexOf(i.rag) : null },
+    blocks('blocks', 'Impacted teams'), theme,
+  ] : [
+    text('title', 'Item', i => i.title), text('description', 'General information', i => i.description),
+    text('platform', 'Platform', i => i.platform), prio, due, blocks('blocks', 'Blocks affected'), theme,
+  ]
+}
+
+// Header menu: sort on this column (again = reverse) and tick the values to show
+function ColumnMenu({ col, rows, sort, filter, onSort, onClearSort, onFilter, onClose, anchor }) {
+  const ref = useRef(null)
+  const [q, setQ] = useState('')
+  useEffect(() => {
+    const away = e => { if (ref.current && !ref.current.contains(e.target) && !anchor.contains(e.target)) onClose() }
+    const esc = e => e.key === 'Escape' && (onClose(), anchor.focus())
+    document.addEventListener('mousedown', away); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
+  }, [onClose, anchor])
+  const counts = new Map()
+  for (const i of rows) for (const v of new Set(col.values(i))) counts.set(v, (counts.get(v) || 0) + 1)
+  const rank = v => { const k = col.order?.indexOf(v) ?? -1; return k < 0 ? 999 : k }
+  const all = [...counts.keys()].sort((a, b) => (a === EMPTY) - (b === EMPTY) || rank(a) - rank(b) || cmp(a, b))
+  const shown = all.filter(v => !q || v.toLowerCase().includes(q.toLowerCase()))
+  const on = v => !filter || filter.has(v)
+  const toggle = v => { const n = new Set(filter || all); n.has(v) ? n.delete(v) : n.add(v); onFilter(n.size === all.length ? null : n) }
+  const only = v => onFilter(new Set([v]))
+  const r = anchor.getBoundingClientRect()
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - 300))
+  const active = sort?.key === col.key
+  return (
+    <div ref={ref} className="colmenu" role="dialog" aria-label={col.label + ' sort and filter'} style={{ top: r.bottom + 4, left }}>
+      <button type="button" className="sortbtn" onClick={onSort} autoFocus>
+        {active ? (sort.dir === 1 ? '↓ Reverse sort (Z → A)' : '↑ Reverse sort (A → Z)') : '↑ Sort on ' + col.label.toLowerCase()}
+      </button>
+      {active && <button type="button" className="link" onClick={onClearSort}>Back to default order</button>}
+      <hr />
+      <div className="cm-head"><b>Filter</b><span className="grow" />
+        <button type="button" className="link" onClick={() => onFilter(null)} disabled={!filter}>All</button>
+        <button type="button" className="link" onClick={() => onFilter(new Set())}>None</button></div>
+      {all.length > 8 && <input type="search" placeholder="Search values" aria-label="Search values" value={q} onChange={e => setQ(e.target.value)} />}
+      <ul>
+        {shown.map(v => (
+          <li key={v}><label><input type="checkbox" checked={on(v)} onChange={() => toggle(v)} /> <span className="grow">{v}</span><span className="note">{counts.get(v)}</span></label>
+            <button type="button" className="link only" onClick={() => only(v)} title={'Show only ' + v}>only</button></li>
+        ))}
+        {!shown.length && <li className="note">No values</li>}
+      </ul>
+    </div>
+  )
+}
+
 function SheetTable({ plan, list, blocks, finished, onOpen }) {
   const d = useApp()
   const road = plan === 'roadmap'
   const none = road ? 'No theme' : 'No topic'
-  const groups = {}
-  for (const i of list) (groups[i.theme || none] ||= []).push(i)
-  const order = Object.keys(groups).sort((a, b) => (a === none) - (b === none) || a.localeCompare(b))
+  const cols = sheetColumns(plan, d, finished)
+  const [sort, setSort] = useState(null)          // { key, dir: 1 | -1 }
+  const [filters, setFilters] = useState({})      // key -> Set of values shown
+  const [menu, setMenu] = useState(null)          // { key, anchor }
+  useEffect(() => { setSort(null); setFilters({}); setMenu(null) }, [plan])
+  const passes = (i, skip) => cols.every(c => c.key === skip || !filters[c.key] || c.values(i).some(v => filters[c.key].has(v)))
+  const rows = list.filter(i => passes(i))
+  const active = cols.filter(c => filters[c.key])
   const po = road ? PRIO_ORDER : PRIO_IT_ORDER
+  const defaultOrder = (a, b) => (po[a.priority] ?? 9) - (po[b.priority] ?? 9) || (a.due_date || '9').localeCompare(b.due_date || '9')
+  const scol = sort && cols.find(c => c.key === sort.key)
+  const sorted = scol ? [...rows].sort((a, b) => {
+    const x = scol.sort(a), y = scol.sort(b)
+    if (x == null || y == null) return cmp(x, y)   // empty values always last
+    return sort.dir * cmp(x, y) || defaultOrder(a, b)
+  }) : null
+  const groups = {}
+  if (!sorted) for (const i of rows) (groups[i.theme || none] ||= []).push(i)
+  const order = Object.keys(groups).sort((a, b) => (a === none) - (b === none) || a.localeCompare(b))
   const bname = id => d.blocks.find(b => b.id === id)?.name
   // chips follow the blocks' own order (OP1, OP2A, ...), not the relevance order of the columns
   const blockOrder = Object.fromEntries(d.blocks.map((b, i) => [b.id, i]))
-  return (
+  const shownCols = cols.filter(c => c.key !== 'theme')
+  const width = shownCols.length
+  const header = c => {
+    const s = sort?.key === c.key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''
+    const f = !!filters[c.key]
+    return (
+      <th key={c.key} className={(c.center ? 'center ' : '') + 'colh' + (f || s ? ' on' : '')} aria-sort={s ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
+        <button type="button" aria-haspopup="dialog" aria-expanded={menu?.key === c.key}
+          onClick={e => setMenu(menu?.key === c.key ? null : { key: c.key, anchor: e.currentTarget })}>
+          {c.label}{s}<span className={'funnel' + (f ? ' on' : '')} aria-hidden="true">▾</span>{f && <span className="sr">(filtered)</span>}
+        </button>
+      </th>
+    )
+  }
+  const mcol = menu && cols.find(c => c.key === menu.key)
+  const cells = i => {
+    const a = d.itb.filter(x => x.item_id === i.id).sort((x, y) => blockOrder[x.block_id] - blockOrder[y.block_id])
+    return !road ? <>
+      <td data-l="Item"><b>{i.title}</b>{i.type && <div className="note">{IT_TYPE_LABEL[i.type]}</div>}{sorted && i.theme && <div className="note">{i.theme}</div>}</td>
+      <td data-l="General information">{i.description || '—'}</td>
+      <td data-l="Platform">{i.platform || '—'}</td>
+      <td data-l="Priority" className="center"><Priority v={i.priority} plan="it" /></td>
+      <td data-l="Due date" className="nowrap"><DueOrNote i={i} done={finished(i)} /></td>
+      <td data-l="Blocks affected">
+        <span className="blks">{a.map(x => <BlockChip key={x.block_id} name={bname(x.block_id)} a={x} />)}</span>
+        {i.impacted_note && <div className="note impacted-note">{i.impacted_note}</div>}
+        {!a.length && !i.impacted_note && '—'}
+      </td>
+    </> : <>
+      <td data-l="Sub-topic"><b>{i.title}</b>{sorted && i.theme && <div className="note">{i.theme}</div>}</td>
+      <td data-l="Outcome">{i.outcome || '—'}</td>
+      <td data-l="Leading block">{i.leading_block_id ? <span className="blk lead">{bname(i.leading_block_id)}</span> : '—'}</td>
+      <td data-l="Executive owner">{i.exec_owner || '—'}</td>
+      <td data-l="Priority" className="center"><Priority v={i.priority} /></td>
+      <td data-l="Impact" className="center"><Impact v={i.impact} /></td>
+      <td data-l="Due date" className="nowrap"><DueOrNote i={i} done={finished(i)} /></td>
+      <td data-l="RAG" className="center"><span className={'rag big-dot ' + (i.rag || '')} title={i.rag ? RAG_LABEL[i.rag] : 'No RAG yet'} /></td>
+      <td data-l="Impacted teams">
+        <span className="blks">{a.map(x => <span key={x.block_id} className="blk" title={`${bname(x.block_id)}: ${x.rag ? RAG_LABEL[x.rag] : 'not rated'}${x.note ? ' — ' + x.note : ''}`}><i className={'rag ' + (x.rag || '')} />{bname(x.block_id)}</span>)}</span>
+        {i.impacted_note && <div className="note impacted-note">{i.impacted_note}</div>}
+        {!a.length && !i.impacted_note && '—'}
+      </td>
+    </>
+  }
+  const row = i => {
+    const mine = d.itb.some(x => x.item_id === i.id && d.rel.block(x.block_id)) || (i.leading_block_id && d.rel.block(i.leading_block_id))
+    return <tr key={i.id} className={'click' + (mine ? ' mine' : '')} tabIndex={0} onClick={() => onOpen(i)} onKeyDown={e => e.key === 'Enter' && onOpen(i)}>{cells(i)}</tr>
+  }
+  const themeCol = cols.find(c => c.key === 'theme')
+  return (<>
+    {(active.length > 0 || sort) && <div className="colstate">
+      {sort && <span className="pill">Sorted on {scol.label.toLowerCase()} {sort.dir === 1 ? '▲' : '▼'} <button type="button" className="x" aria-label="Clear sort" onClick={() => setSort(null)}>×</button></span>}
+      {active.map(c => <span key={c.key} className="pill">{c.label}: {[...filters[c.key]].join(', ') || 'none'} <button type="button" className="x" aria-label={'Clear filter ' + c.label} onClick={() => setFilters(f => { const n = { ...f }; delete n[c.key]; return n })}>×</button></span>)}
+      <span className="note">{rows.length} of {list.length} items</span>
+      <button type="button" className="link" onClick={() => { setSort(null); setFilters({}) }}>Clear all</button>
+    </div>}
     <div className="scroll"><table className="roadmap">
-      <thead><tr>{road
-        ? <><th>Sub-topic</th><th>Outcome</th><th>Leading block</th><th>Executive owner</th><th className="center">Priority</th><th className="center">Impact</th><th>Due date</th><th className="center">RAG</th><th>Impacted teams</th></>
-        : <><th>Item</th><th>General information</th><th>Platform</th><th className="center">Priority</th><th>Due date</th><th>Blocks affected</th></>}</tr></thead>
+      <thead><tr>{shownCols.map(header)}</tr></thead>
       <tbody>
-        {order.map(theme => (<Fragment key={theme}>
-          <tr className="group theme"><td colSpan={road ? 9 : 6}>{theme} · {groups[theme].length}</td></tr>
-          {groups[theme].sort((a, b) => (po[a.priority] ?? 9) - (po[b.priority] ?? 9) || (a.due_date || '9').localeCompare(b.due_date || '9')).map(i => {
-            const a = d.itb.filter(x => x.item_id === i.id).sort((x, y) => blockOrder[x.block_id] - blockOrder[y.block_id])
-            const mine = a.some(x => d.rel.block(x.block_id)) || (i.leading_block_id && d.rel.block(i.leading_block_id))
-            return (
-              <tr key={i.id} className={'click' + (mine ? ' mine' : '')} tabIndex={0} onClick={() => onOpen(i)} onKeyDown={e => e.key === 'Enter' && onOpen(i)}>
-                {!road ? <>
-                  <td data-l="Item"><b>{i.title}</b>{i.type && <div className="note">{IT_TYPE_LABEL[i.type]}</div>}</td>
-                  <td data-l="General information">{i.description || '—'}</td>
-                  <td data-l="Platform">{i.platform || '—'}</td>
-                  <td data-l="Priority" className="center"><Priority v={i.priority} plan="it" /></td>
-                  <td data-l="Due date" className="nowrap"><DueOrNote i={i} done={finished(i)} /></td>
-                  <td data-l="Blocks affected">
-                    <span className="blks">{a.map(x => <BlockChip key={x.block_id} name={bname(x.block_id)} a={x} />)}</span>
-                    {i.impacted_note && <div className="note impacted-note">{i.impacted_note}</div>}
-                    {!a.length && !i.impacted_note && '—'}
-                  </td>
-                </> : <>
-                <td data-l="Sub-topic"><b>{i.title}</b></td>
-                <td data-l="Outcome">{i.outcome || '—'}</td>
-                <td data-l="Leading block">{i.leading_block_id ? <span className="blk lead">{bname(i.leading_block_id)}</span> : '—'}</td>
-                <td data-l="Executive owner">{i.exec_owner || '—'}</td>
-                <td data-l="Priority" className="center"><Priority v={i.priority} /></td>
-                <td data-l="Impact" className="center"><Impact v={i.impact} /></td>
-                <td data-l="Due date" className="nowrap"><DueOrNote i={i} done={finished(i)} /></td>
-                <td data-l="RAG" className="center"><span className={'rag big-dot ' + (i.rag || '')} title={i.rag ? RAG_LABEL[i.rag] : 'No RAG yet'} /></td>
-                <td data-l="Impacted teams">
-                  <span className="blks">{a.map(x => <span key={x.block_id} className="blk" title={`${bname(x.block_id)}: ${x.rag ? RAG_LABEL[x.rag] : 'not rated'}${x.note ? ' — ' + x.note : ''}`}><i className={'rag ' + (x.rag || '')} />{bname(x.block_id)}</span>)}</span>
-                  {i.impacted_note && <div className="note impacted-note">{i.impacted_note}</div>}
-                  {!a.length && !i.impacted_note && '—'}
-                </td>
-                </>}
-              </tr>
-            )
-          })}
+        {sorted ? sorted.map(row) : order.map(theme => (<Fragment key={theme}>
+          <tr className="group theme"><td colSpan={width}>
+            <button type="button" className="themeh" onClick={e => setMenu(menu?.key === 'theme' ? null : { key: 'theme', anchor: e.currentTarget })} title={'Sort or filter on ' + themeCol.label.toLowerCase()}>{theme} · {groups[theme].length}</button>
+          </td></tr>
+          {groups[theme].sort(defaultOrder).map(row)}
         </Fragment>))}
+        {!rows.length && <tr><td colSpan={width} className="note">No items match these column filters.</td></tr>}
       </tbody>
     </table></div>
-  )
+    {mcol && <ColumnMenu col={mcol} anchor={menu.anchor} rows={list.filter(i => passes(i, mcol.key))} sort={sort} filter={filters[mcol.key]}
+      onSort={() => setSort(sort?.key === mcol.key ? { key: mcol.key, dir: -sort.dir } : { key: mcol.key, dir: 1 })}
+      onClearSort={() => setSort(null)}
+      onFilter={set => setFilters(f => { const n = { ...f }; if (set) n[mcol.key] = set; else delete n[mcol.key]; return n })}
+      onClose={() => setMenu(null)} />}
+  </>)
 }
 
 // ---------------------------------------------------------------- item: status per block and history

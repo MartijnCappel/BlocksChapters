@@ -404,3 +404,30 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .codebox { display: inline-flex; vertical-align: middle; margin-left: 8px }
 .codebox input { width: 92px; min-height: 30px; padding: 3px 8px; font-size: 13px; font-weight: 600 }
 .codebox.ro { padding: 2px 8px; border-radius: 4px; background: var(--mint); font-size: 13px; font-weight: 700; color: var(--brand-ink) }
+
+/* Column header menus (sort and filter) in the IT Plan and Strategic Roadmap sheets */
+.roadmap th.colh { padding: 0 }
+.roadmap th.colh > button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; cursor: pointer; font: inherit; font-weight: 600; white-space: nowrap }
+.roadmap th.colh.center > button { justify-content: center }
+.roadmap th.colh > button:hover, .roadmap th.colh > button:focus-visible { background: color-mix(in srgb, var(--brand) 12%, transparent); outline: 2px solid transparent }
+.roadmap th.colh > button:focus-visible { box-shadow: inset 0 0 0 2px var(--brand) }
+.roadmap th.colh.on > button { color: var(--brand-dk) }
+.funnel { font-size: 11px; opacity: .55 } .funnel.on { opacity: 1; color: var(--brand-dk) }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0) }
+.themeh { all: unset; cursor: pointer; font: inherit } .themeh:hover { text-decoration: underline } .themeh:focus-visible { outline: 2px solid var(--brand) }
+.colmenu { position: fixed; z-index: 50; width: 290px; max-height: min(70vh, 480px); overflow: auto; background: var(--bg); color: var(--ink); border: 1px solid var(--line, #d5dbd8); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .18); padding: 10px; display: grid; gap: 6px }
+.colmenu hr { border: 0; border-top: 1px solid var(--line, #d5dbd8); margin: 4px 0; width: 100% }
+.colmenu .sortbtn { text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); color: var(--brand-dk); font: 600 13px Inter, sans-serif; cursor: pointer }
+.colmenu .cm-head { display: flex; align-items: center; gap: 8px }
+.colmenu input[type=search] { width: 100%; box-sizing: border-box }
+.colmenu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.colmenu li { display: flex; align-items: center; gap: 6px; border-radius: 6px; padding: 2px 4px }
+.colmenu li:hover { background: color-mix(in srgb, var(--brand) 8%, transparent) }
+.colmenu li label { display: flex; align-items: center; gap: 6px; flex: 1; cursor: pointer; font-size: 13px; min-width: 0 }
+.colmenu li label .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.colmenu .only { visibility: hidden; font-size: 12px } .colmenu li:hover .only, .colmenu .only:focus { visibility: visible }
+.colmenu .link, .colstate .link { all: unset; cursor: pointer; color: var(--brand-dk); font-size: 13px; text-decoration: underline }
+.colmenu .link:disabled { opacity: .4; cursor: default; text-decoration: none }
+.colstate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 }
+.colstate .pill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis }
+.colstate .x { all: unset; cursor: pointer; font-weight: 700; padding: 0 4px }
