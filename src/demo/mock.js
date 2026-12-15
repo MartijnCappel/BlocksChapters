@@ -3,7 +3,7 @@
 // triggers, so the demo behaves like the real app. Data stays in this browser.
 import { seed } from './seed.js'
 
-const KEY = 'blocks-chapters-demo-v12'
+const KEY = 'blocks-chapters-demo-v13'
 const today = () => new Date().toISOString().slice(0, 10)
 const now = () => new Date().toISOString()
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -64,7 +64,8 @@ const P = {
   person_history: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id), update: r => canSee(r.person_id), del: r => canSee(r.person_id) },
   mood_log: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id), update: () => false, del: r => canSee(r.person_id) && (r.author_id === myId() || isOwner()) },
   performance_log: { read: r => canManage(r.person_id), insert: r => canManage(r.person_id), update: () => false, del: r => canManage(r.person_id) && (r.author_id === myId() || isOwner()) },
-  appraisals: { read: r => canManage(r.person_id) || (r.person_id === myId() && r.shared), insert: r => canManage(r.person_id), update: r => canManage(r.person_id), del: r => canManage(r.person_id) },
+  appraisals: { read: r => canManage(r.person_id) || (r.person_id === myId() && (r.shared || r.self_added)), insert: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added), update: r => canManage(r.person_id), del: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added) },
+  external_feedback: { read: r => r.person_id === myId() || canManage(r.person_id), insert: r => r.person_id === myId() || canManage(r.person_id), update: () => false, del: r => r.created_by === myId() || isOwner() },
   peer_ratings: { read: r => canManage(r.person_id) || r.rater_id === myId(), insert: r => r.rater_id === myId() && r.person_id !== myId(), update: () => false, del: r => r.rater_id === myId() || isOwner() },
   blocks: { read: yes, insert: () => isOwner() || hasRole('block_manager'), update: r => canEditBlock(r.id), del: () => isOwner() || hasRole('block_manager') },
   it_items: { read: yes, insert: r => vdr() || (r.plan !== 'it' && canPlanRoadmap()), update: r => canEditItem(r.id), del: r => canEditItem(r.id) },
@@ -79,7 +80,7 @@ const P = {
 }
 const KEYS = {
   people: ['id'], person_details: ['person_id'], person_assessment: ['person_id'], person_history: ['id'], mood_log: ['id'], performance_log: ['id'],
-  appraisals: ['id'], peer_ratings: ['id'], blocks: ['id'], chapters: ['id'],
+  appraisals: ['id'], peer_ratings: ['id'], external_feedback: ['id'], blocks: ['id'], chapters: ['id'],
   it_items: ['id'], it_item_blocks: ['item_id', 'block_id'], it_item_log: ['id'], chapter_goals: ['id'], chapter_goal_log: ['id'], it_item_assignees: ['item_id', 'block_id', 'person_id'],
   block_members: ['block_id', 'person_id', 'role'], chapter_members: ['chapter_id', 'person_id'],
 }
@@ -90,7 +91,8 @@ const DEFAULTS = {
   person_history: () => ({ id: uuid(), kind: 'Block', role: null, from_date: null, to_date: null, created_at: now() }),
   mood_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
   performance_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
-  appraisals: () => ({ id: uuid(), appraisal_date: today(), period: null, rating: null, summary: null, shared: false, author_id: null, created_at: now() }),
+  appraisals: () => ({ id: uuid(), appraisal_date: today(), period: null, rating: null, summary: null, shared: false, self_added: false, channel: null, attachment: null, author_id: null, created_at: now() }),
+  external_feedback: () => ({ id: uuid(), from_name: null, channel: null, received_on: today(), score: null, comment: null, attachment: null, created_by: null, created_at: now() }),
   peer_ratings: () => ({ id: uuid(), comment: null, created_at: now() }),
   blocks: () => ({ id: uuid(), position: 100, purpose: null, rag: 'Green', in_control: true, status_note: null, updated_at: now() }),
   it_items: () => ({ id: uuid(), plan: 'it', type: null, impact: null, theme: null, outcome: null, leading_block_id: null, exec_owner: null, platform: null, priority: null, due_note: null, impacted_note: null, rag: null, due_date: null, description: null, created_by: null, created_at: now(), updated_at: now() }),
@@ -140,6 +142,7 @@ function beforeWrite(t, row, old) {
   }
   if (t === 'person_details' && uid() && !isOwner() && row.person_id === myId()) row.end_date = old ? old.end_date : null
   if (t === 'appraisals') row.author_id = old ? old.author_id : (myId() || row.author_id)
+  if (t === 'external_feedback' && !old) row.created_by = myId() || row.created_by
   if ((t === 'mood_log' || t === 'performance_log') && !old) row.author_id = myId() || row.author_id
   if (t === 'chapters' && old && row.lead_id !== old.lead_id) {
     if (old.lead_id) history(old.lead_id, 'Chapter', old.name, 'Chapter lead', old.lead_since)
@@ -218,7 +221,7 @@ function cascadeDelete(t, row) {
     db.chapter_members = db.chapter_members.filter(m => m.chapter_id !== row.id)
   }
   if (t === 'people') {
-    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
+    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'external_feedback', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
     db.peer_ratings = db.peer_ratings.filter(r => r.person_id !== row.id && r.rater_id !== row.id)
     db.it_item_assignees = db.it_item_assignees.filter(r => r.person_id !== row.id)
     db.chapters.forEach(c => { if (c.lead_id === row.id) c.lead_id = null })
@@ -411,6 +414,26 @@ export const mockClient = {
     await wait()
     try { const data = RPC[name](args); persist(); return { data: clone(data), error: null } }
     catch (e) { return { data: null, error: { message: e.message } } }
+  },
+  // Private screenshot storage: files are kept as data URLs, readable like the rows they belong to
+  storage: {
+    from: () => ({
+      async upload(path, file) {
+        await wait()
+        const pid = path.split('/')[0]
+        if (!(pid === myId() || canManage(pid))) return { data: null, error: { message: 'new row violates row-level security policy' } }
+        if (file.size > 1.5 * 1024 * 1024) return { data: null, error: { message: 'In the demo, screenshots can be at most 1.5 MB' } }
+        const url = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(file) })
+        ;(db.files ||= {})[path] = url; persist()
+        return { data: { path }, error: null }
+      },
+      async createSignedUrl(path) {
+        const pid = path.split('/')[0]
+        const url = (pid === myId() || canManage(pid)) && db.files?.[path]
+        return url ? { data: { signedUrl: url }, error: null } : { data: null, error: { message: 'Object not found' } }
+      },
+      async remove(paths) { for (const p of paths) delete db.files?.[p]; persist(); return { data: [], error: null } },
+    }),
   },
   functions: {
     async invoke(name, { body }) {

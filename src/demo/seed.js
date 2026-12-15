@@ -201,5 +201,5 @@ export function seed() {
     ['rm3', 'b2', ['p7', 'p8']], ['ms2', 'b1', ['p2', 'p3']], ['ms5', 'b3', ['p10']], ['ms8', 'b4', ['p11', 'p12']]]
   const it_item_assignees = ASG.flatMap(([item_id, block_id, ps]) => ps.map(person_id => ({ item_id, block_id, person_id, assigned_by: null, assigned_at: d(-20) })))
 
-  return { it_item_assignees, chapter_goals, chapter_goal_log, it_items, it_item_blocks, it_item_log, users, people, person_details, person_assessment, person_history, mood_log, performance_log, appraisals, peer_ratings, blocks, chapters, block_members, chapter_members }
+  return { external_feedback: [], files: {}, it_item_assignees, chapter_goals, chapter_goal_log, it_items, it_item_blocks, it_item_log, users, people, person_details, person_assessment, person_history, mood_log, performance_log, appraisals, peer_ratings, blocks, chapters, block_members, chapter_members }
 }

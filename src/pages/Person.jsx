@@ -9,10 +9,10 @@ const FEEDBACK = ['Concern', 'Needs work', 'Solid', 'Strong', 'Excellent']
 
 // Data only some people may read; row-level security returns nothing to others
 function usePrivate(pid, enabled, self) {
-  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [], received: [] })
+  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [], received: [], external: [] })
   const load = useCallback(async () => {
     if (!enabled) return
-    const [h, m, pl, a, ap, r, rc] = await Promise.all([
+    const [h, m, pl, a, ap, r, rc, x] = await Promise.all([
       supabase.from('person_history').select('*').eq('person_id', pid).order('to_date', { ascending: false, nullsFirst: true }),
       supabase.from('mood_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
       supabase.from('performance_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
@@ -21,8 +21,9 @@ function usePrivate(pid, enabled, self) {
       supabase.from('peer_ratings').select('*').eq('person_id', pid).order('created_at', { ascending: false }),
       // feedback about yourself: score, comment and date only, never who gave it
       self ? supabase.rpc('my_feedback') : Promise.resolve({ data: [] }),
+      supabase.from('external_feedback').select('*').eq('person_id', pid).order('received_on', { ascending: false }),
     ])
-    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [], received: rc.data || [] })
+    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [], received: rc.data || [], external: x.data || [] })
   }, [pid, enabled, self])
   useEffect(() => { load() }, [load])
   return [s, load]
@@ -156,13 +157,14 @@ export default function PersonPage({ id, mine }) {
           <ScoreGraph entries={perfEntries} labels={PERF} title="Performance" onOpen={() => setOpen('perf')} />
           <ScoreLogger labels={PERF} current={priv.assessment?.performance} noun="performance" onSave={(v, note) => logScore('performance_log', 'performance', v, note, 'Performance saved to the log.')} />
         </section>
-        <Appraisals p={p} items={priv.appraisals} priv={priv_} editable />
+        <Appraisals p={p} items={priv.appraisals} priv={priv_} editable self={self} />
       </>}
-      {!manage && self && <Appraisals p={p} items={priv.appraisals} priv={priv_} />}
+      {!manage && self && <Appraisals p={p} items={priv.appraisals} priv={priv_} self />}
 
       <section className="sec"><h3>Peer feedback</h3>
         {manage && <ScoreGraph entries={fbEntries} labels={FEEDBACK} title="Peer feedback" onOpen={() => setOpen('fb')} />}
         {self && <ReceivedFeedback items={priv.received} />}
+        {(self || manage) && <ExternalFeedback p={p} items={priv.external} priv={priv_} self={self} />}
         {!manage && !self && <p className="note">{p.name.split(' ')[0]} reads your feedback without your name. {p.name.split(' ')[0]}’s product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners read it with your name.</p>}
         {!manage && myRatings.length > 0 && myRatings.map(r => (
           <div className="mem" key={r.id}><span className="nm">Your feedback · {r.score}/5</span><span className="note">{r.comment}</span><span className="note">{fmt(r.created_at)}</span>
@@ -324,7 +326,108 @@ function ReceivedFeedback({ items }) {
   </>)
 }
 
-function Appraisals({ p, items, priv, editable }) {
+// ---------------------------------------------------------------- received through another channel
+// Screenshots live in the private storage bucket 'attachments' under <person id>/
+const BUCKET = 'attachments'
+async function uploadShot(pid, file) {
+  if (!file || !file.size) return null
+  if (file.size > 5 * 1024 * 1024) throw new Error('The screenshot is larger than 5 MB.')
+  if (!/^image\/|^application\/pdf$/.test(file.type)) throw new Error('Use an image (PNG, JPG, GIF, WebP) or a PDF.')
+  const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'png'
+  const path = `${pid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw new Error('Upload failed: ' + error.message)
+  return path
+}
+// Deletes the row, then its screenshot; returns a result the page's run() understands
+async function removeWithFile(table, row) {
+  const res = await supabase.from(table).delete().eq('id', row.id)
+  if (!res.error && row.attachment) await supabase.storage.from(BUCKET).remove([row.attachment])
+  return res
+}
+function Attachment({ path }) {
+  const [url, setUrl] = useState(null)
+  useEffect(() => {
+    let live = true
+    if (path) supabase.storage.from(BUCKET).createSignedUrl(path, 3600).then(({ data }) => live && setUrl(data?.signedUrl || null))
+    return () => { live = false }
+  }, [path])
+  if (!path) return <span className="note">—</span>
+  if (!url) return <span className="note">Loading…</span>
+  return /\.pdf$/i.test(path)
+    ? <a href={url} target="_blank" rel="noreferrer">📎 Open PDF</a>
+    : <a href={url} target="_blank" rel="noreferrer" title="Open screenshot"><img className="shot" src={url} alt="Screenshot" /></a>
+}
+
+// Employees add an appraisal or feedback they received elsewhere (email, Teams, Workday ...), with a screenshot
+function SelfAdd({ kind, p, priv }) {
+  const [busy, setBusy] = useState(false)
+  const appraisal = kind === 'appraisal'
+  const submit = async e => {
+    e.preventDefault(); const f = e.currentTarget; const v = Object.fromEntries(new FormData(f))
+    if (!appraisal && !v.comment && !v.score && !v.file?.size) return priv(Promise.resolve({ error: { message: 'Add what they said, a score or a screenshot.' } }))
+    setBusy(true)
+    try {
+      const attachment = await uploadShot(p.id, v.file)
+      const call = appraisal
+        ? supabase.from('appraisals').insert({ person_id: p.id, self_added: true, shared: true, appraisal_date: v.date || today(), period: v.period || null, rating: v.rating || null, summary: v.summary || null, channel: v.channel || null, attachment })
+        : supabase.from('external_feedback').insert({ person_id: p.id, from_name: v.from || null, channel: v.channel || null, received_on: v.date || today(), score: v.score ? Number(v.score) : null, comment: v.comment || null, attachment })
+      if (await priv(call, appraisal ? 'Appraisal added.' : 'Feedback added.')) f.reset()
+      else if (attachment) await supabase.storage.from(BUCKET).remove([attachment])
+    } catch (err) {
+      await priv(Promise.resolve({ error: { message: err.message } }))
+    } finally { setBusy(false) }
+  }
+  return (
+    <details className="selfadd">
+      <summary>{appraisal ? '+ Add an appraisal you received elsewhere' : '+ Add feedback you received elsewhere'}</summary>
+      <p className="note">{appraisal ? 'Got your appraisal by email, in Workday or on paper? Add it here with a screenshot.' : 'Got feedback by email, Teams or in a review tool? Add it here with a screenshot.'} Your product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners can see it.</p>
+      <form className="add" onSubmit={submit}>
+        <input name="date" type="date" aria-label={appraisal ? 'Date of the appraisal' : 'Date received'} defaultValue={today()} />
+        {appraisal ? <>
+          <input name="period" placeholder="Period, e.g. H1 2027" aria-label="Period" />
+          <select name="rating" aria-label="Rating" defaultValue=""><option value="">Rating (optional)</option>{PERF.map(r => <option key={r}>{r}</option>)}</select>
+          <input name="summary" placeholder="Summary" aria-label="Summary" className="grow3" />
+        </> : <>
+          <input name="from" placeholder="From (name)" aria-label="From" />
+          <select name="score" aria-label="Score" defaultValue=""><option value="">Score (optional)</option>{[5, 4, 3, 2, 1].map(x => <option key={x} value={x}>{x} · {FEEDBACK[x - 1]}</option>)}</select>
+          <input name="comment" placeholder="What did they say?" aria-label="Comment" className="grow3" />
+        </>}
+        <input name="channel" placeholder="Received via, e.g. email" aria-label="Received via" list="channels" />
+        <datalist id="channels">{['Email', 'Teams', 'Workday', 'Performance tool', 'Meeting', 'Paper'].map(c => <option key={c} value={c} />)}</datalist>
+        <label className="file"><span>Screenshot</span><input name="file" type="file" accept="image/*,application/pdf" /></label>
+        <button className="btn" disabled={busy}>{busy ? 'Saving…' : appraisal ? 'Add appraisal' : 'Add feedback'}</button>
+      </form>
+    </details>
+  )
+}
+
+// Feedback received through another channel: visible to the person and to those responsible for them
+function ExternalFeedback({ p, items, priv, self }) {
+  const d = useApp()
+  return (<>
+    {items.length > 0 && <>
+      <h4 className="subh">Received through other channels <span className="n">{items.length}</span></h4>
+      <div className="scroll"><table className="stack">
+        <thead><tr><th>Date</th><th>From</th><th>Via</th><th>Score</th><th>Feedback</th><th>Screenshot</th><th><span className="sr">Remove</span></th></tr></thead>
+        <tbody>{items.map(x => (
+          <tr key={x.id}>
+            <td data-l="Date" className="nowrap">{fmt(x.received_on)}</td>
+            <td data-l="From">{x.from_name || '—'}</td>
+            <td data-l="Via">{x.channel || '—'}</td>
+            <td data-l="Score">{x.score ? <Pill tone="">{x.score}/5 · {FEEDBACK[x.score - 1]}</Pill> : '—'}</td>
+            <td data-l="Feedback">{x.comment || '—'}{!self && x.created_by === p.id && <div className="note">Added by {p.name.split(' ')[0]}</div>}</td>
+            <td data-l="Screenshot"><Attachment path={x.attachment} /></td>
+            <td className="num">{(x.created_by === d.me.id || d.perms.owner) && <button className="x" aria-label="Remove feedback" onClick={() => priv(removeWithFile('external_feedback', x), 'Feedback removed.')}>×</button>}</td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+    </>}
+    {self && <SelfAdd kind="feedback" p={p} priv={priv} />}
+  </>)
+}
+
+function Appraisals({ p, items, priv, editable, self }) {
   const d = useApp()
   const nameOf = pid => d.people.find(x => x.id === pid)?.name || '—'
   const add = async e => {
@@ -332,22 +435,24 @@ function Appraisals({ p, items, priv, editable }) {
     if (await priv(supabase.from('appraisals').insert({ person_id: p.id, appraisal_date: v.date || today(), period: v.period || null, rating: v.rating, summary: v.summary || null, shared: v.shared === 'on' }), 'Appraisal saved.')) f.reset()
   }
   return (
-    <section className="sec"><h3>{editable ? 'Appraisals' : 'Appraisals shared with you'} <span className="n">{items.length}</span></h3>
+    <section className="sec"><h3>{editable ? 'Appraisals' : 'Your appraisals'} <span className="n">{items.length}</span></h3>
       {items.length ? (
         <div className="scroll"><table className="stack">
-          <thead><tr><th>Date</th><th>Period</th><th>Rating</th><th>Summary</th>{editable && <><th>By</th><th>Shared</th><th><span className="sr">Remove</span></th></>}</tr></thead>
+          <thead><tr><th>Date</th><th>Period</th><th>Rating</th><th>Summary</th><th>Screenshot</th>{editable ? <><th>By</th><th>Shared</th></> : null}<th><span className="sr">Remove</span></th></tr></thead>
           <tbody>{items.map(a => (
             <tr key={a.id}>
-              <td data-l="Date" className="nowrap">{fmt(a.appraisal_date)}</td><td data-l="Period">{a.period || '—'}</td><td data-l="Rating"><Pill tone="">{a.rating || '—'}</Pill></td><td data-l="Summary">{a.summary || '—'}</td>
+              <td data-l="Date" className="nowrap">{fmt(a.appraisal_date)}</td><td data-l="Period">{a.period || '—'}</td><td data-l="Rating"><Pill tone="">{a.rating || '—'}</Pill></td><td data-l="Summary">{a.summary || '—'}{a.self_added && <div className="note">Added by {self ? 'you' : p.name.split(' ')[0]}{a.channel ? ' · received via ' + a.channel : ''}</div>}</td>
+              <td data-l="Screenshot"><Attachment path={a.attachment} /></td>
               {editable && <>
-                <td data-l="By">{nameOf(a.author_id)}</td>
-                <td data-l="Shared"><label className="check"><input type="checkbox" checked={a.shared} onChange={e => priv(supabase.from('appraisals').update({ shared: e.target.checked }).eq('id', a.id), e.target.checked ? `Shared with ${p.name.split(' ')[0]}.` : 'No longer shared.')} /> {a.shared ? 'Yes' : 'No'}</label></td>
-                <td className="num"><button className="x" aria-label="Remove appraisal" onClick={() => priv(supabase.from('appraisals').delete().eq('id', a.id))}>×</button></td>
+                <td data-l="By">{a.self_added ? <Pill tone="">{self ? 'You' : p.name.split(' ')[0]}</Pill> : nameOf(a.author_id)}</td>
+                <td data-l="Shared">{a.self_added ? '—' : <label className="check"><input type="checkbox" checked={a.shared} onChange={e => priv(supabase.from('appraisals').update({ shared: e.target.checked }).eq('id', a.id), e.target.checked ? `Shared with ${p.name.split(' ')[0]}.` : 'No longer shared.')} /> {a.shared ? 'Yes' : 'No'}</label>}</td>
               </>}
+              <td className="num">{(editable || (self && a.self_added)) && <button className="x" aria-label="Remove appraisal" onClick={() => priv(removeWithFile('appraisals', a), 'Appraisal removed.')}>×</button>}</td>
             </tr>
           ))}</tbody>
         </table></div>
       ) : <p className="empty">{editable ? 'No appraisals yet.' : 'No appraisals shared with you yet.'}</p>}
+      {self && <SelfAdd kind="appraisal" p={p} priv={priv} />}
       {editable && (
         <form className="add" onSubmit={add}>
           <input name="date" type="date" aria-label="Date" defaultValue={today()} />
