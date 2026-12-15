@@ -53,7 +53,7 @@ export function seed() {
   for (const [pid, name, org, func, join, username, roles, bl, ch] of P) {
     const user_id = username ? 'u-' + username : null
     if (username) users.push({ id: user_id, username, password: 'demo' })
-    people.push({ id: pid, user_id, username, name, org, func, app_roles: roles, active: true, must_change_password: username === 'arjun', created_at: d(join) + 'T09:00:00Z', updated_at: new Date().toISOString() })
+    people.push({ id: pid, user_id, username, name, org, func, app_roles: roles, location: org === 'TCS' ? (pid.charCodeAt(1) % 2 ? 'Mumbai' : 'Bangalore') : 'NL', active: true, must_change_password: username === 'arjun', created_at: d(join) + 'T09:00:00Z', updated_at: new Date().toISOString() })
     person_details.push({ person_id: pid, email: username ? `${username}@example.com` : null, birthday: null, join_date: d(join), end_date: pid === 'p3' ? d(66) : null, mood: null, mood_note: null, aspirations: null, updated_at: new Date().toISOString() })
     bl.forEach(([block_id, role]) => block_members.push({ block_id, person_id: pid, role, since: d(Math.max(join, -700)) }))
     ch.forEach(chapter_id => chapter_members.push({ chapter_id, person_id: pid, since: d(Math.max(join, -600)) }))
@@ -201,5 +201,12 @@ export function seed() {
     ['rm3', 'b2', ['p7', 'p8']], ['ms2', 'b1', ['p2', 'p3']], ['ms5', 'b3', ['p10']], ['ms8', 'b4', ['p11', 'p12']]]
   const it_item_assignees = ASG.flatMap(([item_id, block_id, ps]) => ps.map(person_id => ({ item_id, block_id, person_id, assigned_by: null, assigned_at: d(-20) })))
 
-  return { external_feedback: [], files: {}, it_item_assignees, chapter_goals, chapter_goal_log, it_items, it_item_blocks, it_item_log, users, people, person_details, person_assessment, person_history, mood_log, performance_log, appraisals, peer_ratings, blocks, chapters, block_members, chapter_members }
+  // One onsite visit for Rahul, with its history
+  const onsite_visits = [{ id: 'os1', person_id: 'p2', destination: 'NL', start_date: d(40), end_date: d(130), status: 'VISA', note: 'Knowledge transfer fraud scoring', created_by: 'p0', created_at: d(-30) + 'T09:00:00Z', updated_at: d(-5) + 'T09:00:00Z' }]
+  const onsite_log = [
+    { id: 'ol1', visit_id: 'os1', person_id: 'p2', status: 'Proposed', destination: 'NL', start_date: d(40), end_date: d(130), note: 'Visit added', author_id: 'p0', created_at: d(-30) + 'T09:00:00Z' },
+    { id: 'ol2', visit_id: 'os1', person_id: 'p2', status: 'Approved', destination: 'NL', start_date: d(40), end_date: d(130), note: 'Status Proposed → Approved', author_id: 'p0', created_at: d(-20) + 'T09:00:00Z' },
+    { id: 'ol3', visit_id: 'os1', person_id: 'p2', status: 'VISA', destination: 'NL', start_date: d(40), end_date: d(130), note: 'Status Approved → VISA', author_id: 'p0', created_at: d(-5) + 'T09:00:00Z' },
+  ]
+  return { external_feedback: [], files: {}, onsite_visits, onsite_log, it_item_assignees, chapter_goals, chapter_goal_log, it_items, it_item_blocks, it_item_log, users, people, person_details, person_assessment, person_history, mood_log, performance_log, appraisals, peer_ratings, blocks, chapters, block_members, chapter_members }
 }

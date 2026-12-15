@@ -9,10 +9,10 @@ const FEEDBACK = ['Concern', 'Needs work', 'Solid', 'Strong', 'Excellent']
 
 // Data only some people may read; row-level security returns nothing to others
 function usePrivate(pid, enabled, self) {
-  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [], received: [], external: [] })
+  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [], received: [], external: [], onsite: [], onsiteLog: [] })
   const load = useCallback(async () => {
     if (!enabled) return
-    const [h, m, pl, a, ap, r, rc, x] = await Promise.all([
+    const [h, m, pl, a, ap, r, rc, x, os, ol] = await Promise.all([
       supabase.from('person_history').select('*').eq('person_id', pid).order('to_date', { ascending: false, nullsFirst: true }),
       supabase.from('mood_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
       supabase.from('performance_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
@@ -22,8 +22,10 @@ function usePrivate(pid, enabled, self) {
       // feedback about yourself: score, comment and date only, never who gave it
       self ? supabase.rpc('my_feedback') : Promise.resolve({ data: [] }),
       supabase.from('external_feedback').select('*').eq('person_id', pid).order('received_on', { ascending: false }),
+      supabase.from('onsite_visits').select('*').eq('person_id', pid).order('start_date', { ascending: false }),
+      supabase.from('onsite_log').select('*').eq('person_id', pid).order('created_at', { ascending: false }),
     ])
-    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [], received: rc.data || [], external: x.data || [] })
+    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [], received: rc.data || [], external: x.data || [], onsite: os.data || [], onsiteLog: ol.data || [] })
   }, [pid, enabled, self])
   useEffect(() => { load() }, [load])
   return [s, load]
@@ -105,6 +107,7 @@ export default function PersonPage({ id, mine }) {
           <Field label="Title" value={p.title} disabled={!editBasics} placeholder={self ? 'Your job title, e.g. Senior Java Engineer' : 'Job title'} onSave={v => savePerson({ title: v })} />
           <Field label="Colleague of" value={p.org} options={ORGS} disabled={!P.managePeople} onSave={v => v && savePerson({ org: v })} />
           <Field label="Function" value={p.func} options={FUNCS} disabled={!P.managePeople} onSave={v => v && savePerson({ func: v })} />
+          <LocationField value={p.location} disabled={!editBasics && !P.manageOnsite(p.id)} onSave={v => savePerson({ location: v })} />
         </div>
       </section>
 
@@ -147,6 +150,7 @@ export default function PersonPage({ id, mine }) {
         <section className="sec"><h3>Aspirations</h3>
           <div className="form2"><Field label="What would they like to do or grow into?" type="area" value={det.aspirations} onSave={v => saveDetails({ aspirations: v })} /></div>
         </section>
+        {p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} log={priv.onsiteLog} priv={priv_} />}
         <History p={p} items={priv.history} reload={reloadPriv} />
       </> : (
         <section className="sec"><h3>Personal</h3><p className="note">Personal details are only visible to {p.name.split(' ')[0]}, their product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners.</p></section>
@@ -324,6 +328,107 @@ function ReceivedFeedback({ items }) {
       <div className="mem" key={r.id}><span className="nm"><Pill tone="">{r.score}/5 · {FEEDBACK[r.score - 1]}</Pill></span><span>{r.comment || <span className="note">No comment</span>}</span><span className="note">{fmt(r.created_at)}</span></div>
     ))}</div>
   </>)
+}
+
+// ---------------------------------------------------------------- location
+// Mumbai, Bangalore and NL first; any other place typed once joins the list for everyone
+const LOCATIONS = ['Mumbai', 'Bangalore', 'NL']
+function LocationField({ value, disabled, onSave }) {
+  const d = useApp()
+  const [other, setOther] = useState(false)
+  const [txt, setTxt] = useState('')
+  const extra = [...new Set(d.people.map(p => p.location).filter(l => l && !LOCATIONS.includes(l)))].sort()
+  const all = [...LOCATIONS, ...extra]
+  if (disabled) return <label className="f"><span>Location</span><div className="ro">{value || '—'}</div></label>
+  if (other) return (
+    <label className="f"><span>Location (other)</span>
+      <span className="row-in">
+        <input autoFocus value={txt} placeholder="e.g. Pune, Chennai, Hyderabad" onChange={e => setTxt(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const v = txt.trim(); if (v) { onSave(all.find(a => a.toLowerCase() === v.toLowerCase()) || v); setOther(false); setTxt('') } } if (e.key === 'Escape') setOther(false) }} />
+        <button type="button" className="btn sm" onClick={() => { const v = txt.trim(); if (v) { onSave(all.find(a => a.toLowerCase() === v.toLowerCase()) || v); setOther(false); setTxt('') } }}>Save</button>
+        <button type="button" className="btn ghost sm" onClick={() => setOther(false)}>Cancel</button>
+      </span>
+    </label>
+  )
+  return (
+    <label className="f"><span>Location</span>
+      <select value={value || ''} onChange={e => e.target.value === '__other' ? setOther(true) : onSave(e.target.value || null)}>
+        <option value="">—</option>
+        {all.map(l => <option key={l} value={l}>{l}</option>)}
+        <option value="__other">Other…</option>
+      </select>
+    </label>
+  )
+}
+
+// ---------------------------------------------------------------- onsite visits (TCS colleagues)
+const ONSITE_STATUS = ['Proposed', 'Approved', 'VISA', 'Planned', 'In progress', 'Ended', 'Cancelled']
+const CLOSED = ['Ended', 'Cancelled']
+const onsiteTone = s => s === 'Cancelled' ? 'no' : s === 'Ended' ? '' : s === 'In progress' ? 'ok' : ''
+function Onsite({ p, visits, log, priv }) {
+  const d = useApp()
+  const can = d.perms.manageOnsite(p.id)
+  const first = p.name.split(' ')[0]
+  const open = visits.filter(v => !CLOSED.includes(v.status))
+  const closed = visits.filter(v => CLOSED.includes(v.status))
+  const nameOf = id => d.people.find(x => x.id === id)?.name || '—'
+  const upd = (v, patch, msg) => priv(supabase.from('onsite_visits').update(patch).eq('id', v.id), msg)
+  const add = async e => {
+    e.preventDefault(); const f = e.currentTarget; const x = Object.fromEntries(new FormData(f))
+    if (!x.start) return priv(Promise.resolve({ error: { message: 'Choose a start date.' } }))
+    if (x.end && x.end < x.start) return priv(Promise.resolve({ error: { message: 'The end date is before the start date.' } }))
+    if (await priv(supabase.from('onsite_visits').insert({ person_id: p.id, destination: x.destination || 'NL', start_date: x.start, end_date: x.end || null, status: x.status || 'Proposed', note: x.note || null }), 'Onsite visit added.')) f.reset()
+  }
+  return (
+    <section className="sec"><h3>Onsite</h3>
+      <p className="note">Onsite visits of {first}. Kept by TCS managers and owners{can ? '' : '; you can only read them'}. Every change is logged.</p>
+      {open.map(v => (
+        <div className="onsite" key={v.id}>
+          <div className="os-top"><b>{v.destination}</b><Pill tone={onsiteTone(v.status)}>{v.status}</Pill><span className="note">{fmt(v.start_date)} – {v.end_date ? fmt(v.end_date) : 'no end date yet'}</span></div>
+          {can ? <>
+            <div className="seg wrap" role="radiogroup" aria-label="Onsite status">{ONSITE_STATUS.map(s => (
+              <button type="button" key={s} role="radio" aria-checked={v.status === s} onClick={() => v.status !== s && upd(v, { status: s }, CLOSED.includes(s) ? `Visit ${s.toLowerCase()} and logged.` : 'Status saved.')}>{s}</button>
+            ))}</div>
+            <div className="form2">
+              <Field label="Destination" value={v.destination} onSave={x => x && upd(v, { destination: x })} />
+              <Field label="Start date" type="date" value={v.start_date} onSave={x => x && upd(v, { start_date: x })} />
+              <Field label="End date (optional)" type="date" value={v.end_date} onSave={x => upd(v, { end_date: x })} />
+              <Field label="Note" value={v.note} onSave={x => upd(v, { note: x })} />
+            </div>
+          </> : v.note && <p>{v.note}</p>}
+        </div>
+      ))}
+      {!open.length && <p className="empty">No current onsite visit.</p>}
+      {can && (
+        <details className="selfadd">
+          <summary>+ Add an onsite visit</summary>
+          <form className="add" onSubmit={add}>
+            <input name="destination" defaultValue="NL" aria-label="Destination" placeholder="Destination" />
+            <label className="file"><span>Start</span><input name="start" type="date" aria-label="Start date" required /></label>
+            <label className="file"><span>End (optional)</span><input name="end" type="date" aria-label="End date" /></label>
+            <select name="status" aria-label="Status" defaultValue="Proposed">{ONSITE_STATUS.filter(s => !CLOSED.includes(s)).map(s => <option key={s}>{s}</option>)}</select>
+            <input name="note" placeholder="Note, e.g. purpose of the visit" aria-label="Note" className="grow3" />
+            <button className="btn">Add visit</button>
+          </form>
+        </details>
+      )}
+      {(closed.length > 0 || log.length > 0) && (
+        <details className="oslog">
+          <summary>Onsite history · {closed.length} ended or cancelled · {log.length} changes</summary>
+          {closed.length > 0 && <div className="scroll"><table className="stack">
+            <thead><tr><th>Destination</th><th>From</th><th>To</th><th>Outcome</th><th>Note</th></tr></thead>
+            <tbody>{closed.map(v => (
+              <tr key={v.id}><td data-l="Destination">{v.destination}</td><td data-l="From">{fmt(v.start_date)}</td><td data-l="To">{v.end_date ? fmt(v.end_date) : '—'}</td>
+                <td data-l="Outcome"><Pill tone={onsiteTone(v.status)}>{v.status}</Pill></td><td data-l="Note">{v.note || '—'}</td></tr>
+            ))}</tbody>
+          </table></div>}
+          <ul className="loglist">{log.map(l => (
+            <li key={l.id}><span className="note nowrap">{fmt(l.created_at)}</span> <Pill tone={onsiteTone(l.status)}>{l.status}</Pill> {l.note} <span className="note">· {l.destination} {fmt(l.start_date)}{l.end_date ? ' – ' + fmt(l.end_date) : ''} · by {nameOf(l.author_id)}</span></li>
+          ))}</ul>
+        </details>
+      )}
+    </section>
+  )
 }
 
 // ---------------------------------------------------------------- received through another channel

@@ -3,7 +3,7 @@
 // triggers, so the demo behaves like the real app. Data stays in this browser.
 import { seed } from './seed.js'
 
-const KEY = 'blocks-chapters-demo-v13'
+const KEY = 'blocks-chapters-demo-v14'
 const today = () => new Date().toISOString().slice(0, 10)
 const now = () => new Date().toISOString()
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -45,6 +45,7 @@ const canEditBlock = bid => isOwner() || hasRole('block_manager') || hasRole('ro
 const canEditBlockTeam = bid => isOwner() || hasRole('block_manager') || hasRole('capacity_manager') || isPO(bid)
 const canEditChapter = cid => isOwner() || hasRole('capacity_manager') || db.chapters.some(c => c.id === cid && c.lead_id && c.lead_id === myId())
 const managePeople = () => isOwner() || hasRole('capacity_manager')
+const manageOnsite = pid => (isOwner() || hasRole('tcs_manager')) && db.people.find(x => x.id === pid)?.org === 'TCS'
 const vdr = () => isOwner() || hasRole('value_domain')
 const canPlanRoadmap = () => vdr() || hasRole('roadmap_manager') || hasRole('block_manager') || db.block_members.some(m => m.person_id === myId() && m.role === 'Product owner')
 const canEditItem = iid => {
@@ -58,13 +59,15 @@ const canAssignItem = (iid, bid) => vdr() || ((db.it_items.find(x => x.id === ii
 
 const yes = () => !!uid()
 const P = {
-  people: { read: yes, insert: () => managePeople(), update: r => managePeople() || r.user_id === uid(), del: () => isOwner() },
+  people: { read: yes, insert: () => managePeople(), update: r => managePeople() || r.user_id === uid() || (hasRole('tcs_manager') && r.org === 'TCS'), del: () => isOwner() },
   person_details: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id) || managePeople(), update: r => canSee(r.person_id), del: () => false },
   person_assessment: { read: r => canManage(r.person_id), insert: r => canManage(r.person_id), update: r => canManage(r.person_id), del: r => canManage(r.person_id) },
   person_history: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id), update: r => canSee(r.person_id), del: r => canSee(r.person_id) },
   mood_log: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id), update: () => false, del: r => canSee(r.person_id) && (r.author_id === myId() || isOwner()) },
   performance_log: { read: r => canManage(r.person_id), insert: r => canManage(r.person_id), update: () => false, del: r => canManage(r.person_id) && (r.author_id === myId() || isOwner()) },
   appraisals: { read: r => canManage(r.person_id) || (r.person_id === myId() && (r.shared || r.self_added)), insert: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added), update: r => canManage(r.person_id), del: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added) },
+  onsite_visits: { read: r => canSee(r.person_id), insert: r => manageOnsite(r.person_id), update: r => manageOnsite(r.person_id), del: () => isOwner() },
+  onsite_log: { read: r => canSee(r.person_id), insert: () => false, update: () => false, del: () => false },
   external_feedback: { read: r => r.person_id === myId() || canManage(r.person_id), insert: r => r.person_id === myId() || canManage(r.person_id), update: () => false, del: r => r.created_by === myId() || isOwner() },
   peer_ratings: { read: r => canManage(r.person_id) || r.rater_id === myId(), insert: r => r.rater_id === myId() && r.person_id !== myId(), update: () => false, del: r => r.rater_id === myId() || isOwner() },
   blocks: { read: yes, insert: () => isOwner() || hasRole('block_manager'), update: r => canEditBlock(r.id), del: () => isOwner() || hasRole('block_manager') },
@@ -80,7 +83,7 @@ const P = {
 }
 const KEYS = {
   people: ['id'], person_details: ['person_id'], person_assessment: ['person_id'], person_history: ['id'], mood_log: ['id'], performance_log: ['id'],
-  appraisals: ['id'], peer_ratings: ['id'], external_feedback: ['id'], blocks: ['id'], chapters: ['id'],
+  appraisals: ['id'], peer_ratings: ['id'], external_feedback: ['id'], onsite_visits: ['id'], onsite_log: ['id'], blocks: ['id'], chapters: ['id'],
   it_items: ['id'], it_item_blocks: ['item_id', 'block_id'], it_item_log: ['id'], chapter_goals: ['id'], chapter_goal_log: ['id'], it_item_assignees: ['item_id', 'block_id', 'person_id'],
   block_members: ['block_id', 'person_id', 'role'], chapter_members: ['chapter_id', 'person_id'],
 }
@@ -92,6 +95,8 @@ const DEFAULTS = {
   mood_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
   performance_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
   appraisals: () => ({ id: uuid(), appraisal_date: today(), period: null, rating: null, summary: null, shared: false, self_added: false, channel: null, attachment: null, author_id: null, created_at: now() }),
+  onsite_visits: () => ({ id: uuid(), destination: 'NL', start_date: today(), end_date: null, status: 'Proposed', note: null, created_by: null, created_at: now(), updated_at: now() }),
+  onsite_log: () => ({ id: uuid(), visit_id: null, status: null, destination: null, start_date: null, end_date: null, note: null, author_id: null, created_at: now() }),
   external_feedback: () => ({ id: uuid(), from_name: null, channel: null, received_on: today(), score: null, comment: null, attachment: null, created_by: null, created_at: now() }),
   peer_ratings: () => ({ id: uuid(), comment: null, created_at: now() }),
   blocks: () => ({ id: uuid(), position: 100, purpose: null, rag: 'Green', in_control: true, status_note: null, updated_at: now() }),
@@ -139,10 +144,13 @@ function beforeWrite(t, row, old) {
   if (t === 'people' && old && uid()) {
     if (!isOwner()) { row.app_roles = old.app_roles; row.user_id = old.user_id; row.username = old.username }
     if (!managePeople()) { row.org = old.org; row.func = old.func; row.active = old.active; row.must_change_password = old.must_change_password && row.must_change_password }
+    // a TCS manager only sets the location of TCS colleagues
+    if (!managePeople() && old.user_id !== uid()) { row.name = old.name; row.title = old.title; row.must_change_password = old.must_change_password }
   }
   if (t === 'person_details' && uid() && !isOwner() && row.person_id === myId()) row.end_date = old ? old.end_date : null
   if (t === 'appraisals') row.author_id = old ? old.author_id : (myId() || row.author_id)
   if (t === 'external_feedback' && !old) row.created_by = myId() || row.created_by
+  if (t === 'onsite_visits') { if (old) { row.person_id = old.person_id; row.updated_at = now() } else row.created_by = myId() || row.created_by }
   if ((t === 'mood_log' || t === 'performance_log') && !old) row.author_id = myId() || row.author_id
   if (t === 'chapters' && old && row.lead_id !== old.lead_id) {
     if (old.lead_id) history(old.lead_id, 'Chapter', old.name, 'Chapter lead', old.lead_since)
@@ -164,7 +172,9 @@ function syncLog(t, pid) {
   if (!cur) { cur = { ...DEFAULTS[target](), person_id: pid }; db[target].push(cur) }
   cur[k] = last ? last[k] : null; cur[nk] = last ? last.note : null; cur.updated_at = now()
 }
+function logOnsite(v, note) { db.onsite_log.push({ ...DEFAULTS.onsite_log(), visit_id: v.id, person_id: v.person_id, status: v.status, destination: v.destination, start_date: v.start_date, end_date: v.end_date, note, author_id: myId() }) }
 function afterInsert(t, row) {
+  if (t === 'onsite_visits') logOnsite(row, 'Visit added')
   if (t === 'mood_log' || t === 'performance_log') syncLog(t, row.person_id)
   if (t === 'it_item_blocks' && row.rag) logRating(row)
   if (t === 'chapter_goals' && row.rag) logGoal(row)
@@ -183,6 +193,8 @@ function logRating(a) { db.it_item_log.push({ ...DEFAULTS.it_item_log(), item_id
 function logGoal(g) { db.chapter_goal_log.push({ ...DEFAULTS.chapter_goal_log(), goal_id: g.id, kind: 'rating', rag: g.rag, author_id: g.rated_by }) }
 function logOverall(i) { db.it_item_log.push({ ...DEFAULTS.it_item_log(), item_id: i.id, block_id: null, kind: 'rating', rag: i.rag, author_id: myId() }) }
 function afterUpdate(t, row, old) {
+  if (t === 'onsite_visits' && (row.status !== old.status || row.start_date !== old.start_date || (row.end_date || null) !== (old.end_date || null) || row.destination !== old.destination))
+    logOnsite(row, row.status !== old.status ? `Status ${old.status} → ${row.status}` : 'Dates or destination changed')
   if (t === 'it_items' && row.rag !== old.rag) logOverall(row)
   if (t === 'it_item_blocks' && (row.code || null) !== (old.code || null))
     db.it_item_log.push({ ...DEFAULTS.it_item_log(), item_id: row.item_id, block_id: row.block_id, kind: 'code', rag: row.rag, note: row.code?.trim() ? 'Status set to ' + row.code.trim() : 'Status cleared', author_id: myId() })
@@ -221,7 +233,7 @@ function cascadeDelete(t, row) {
     db.chapter_members = db.chapter_members.filter(m => m.chapter_id !== row.id)
   }
   if (t === 'people') {
-    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'external_feedback', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
+    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'external_feedback', 'onsite_visits', 'onsite_log', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
     db.peer_ratings = db.peer_ratings.filter(r => r.person_id !== row.id && r.rater_id !== row.id)
     db.it_item_assignees = db.it_item_assignees.filter(r => r.person_id !== row.id)
     db.chapters.forEach(c => { if (c.lead_id === row.id) c.lead_id = null })

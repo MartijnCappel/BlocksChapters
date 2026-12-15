@@ -68,6 +68,8 @@ export function makePerms(d) {
   const p = {
     owner, has,
     managePeople: owner || has('capacity_manager'),
+    // Onsite visits of TCS colleagues are kept by TCS managers and owners
+    manageOnsite: pid => (owner || has('tcs_manager')) && d.people.find(x => x.id === pid)?.org === 'TCS',
     // A block opens for the people working in it and for anyone with a value-domain-wide role
     openBlock: bid => roles.length > 0 || d.bm.some(m => m.block_id === bid && m.person_id === me?.id),
     seePerson(pid) {

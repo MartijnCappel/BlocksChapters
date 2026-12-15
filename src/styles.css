@@ -453,3 +453,14 @@ h4.subh { margin: 14px 0 6px; font-size: 14px }
 .subtabs a:hover { color: var(--ink) }
 .subtabs a[aria-current=page] { color: var(--brand-dk); border-bottom-color: var(--y, #f3c000) }
 .tallyv { display: inline-flex; align-items: center; gap: 5px }
+
+/* Location and onsite visits */
+.row-in { display: flex; gap: 6px; align-items: center }
+.row-in input { flex: 1; min-width: 0 }
+.onsite { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; display: grid; gap: 10px }
+.os-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.seg.wrap { flex-wrap: wrap; width: auto }
+.seg.wrap button { min-width: 0; padding: 0 12px; font-size: 13px; min-height: 36px }
+.oslog { margin-top: 12px }
+.oslog > summary { cursor: pointer; color: var(--brand-dk); font-weight: 600 }
+.loglist { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; font-size: 14px }
