@@ -8,20 +8,22 @@ import { ItemDialog, Due } from './ITPlan.jsx'
 const FEEDBACK = ['Concern', 'Needs work', 'Solid', 'Strong', 'Excellent']
 
 // Data only some people may read; row-level security returns nothing to others
-function usePrivate(pid, enabled) {
-  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [] })
+function usePrivate(pid, enabled, self) {
+  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [], received: [] })
   const load = useCallback(async () => {
     if (!enabled) return
-    const [h, m, pl, a, ap, r] = await Promise.all([
+    const [h, m, pl, a, ap, r, rc] = await Promise.all([
       supabase.from('person_history').select('*').eq('person_id', pid).order('to_date', { ascending: false, nullsFirst: true }),
       supabase.from('mood_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
       supabase.from('performance_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
       supabase.from('person_assessment').select('*').eq('person_id', pid).maybeSingle(),
       supabase.from('appraisals').select('*').eq('person_id', pid).order('appraisal_date', { ascending: false }),
       supabase.from('peer_ratings').select('*').eq('person_id', pid).order('created_at', { ascending: false }),
+      // feedback about yourself: score, comment and date only, never who gave it
+      self ? supabase.rpc('my_feedback') : Promise.resolve({ data: [] }),
     ])
-    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [] })
-  }, [pid, enabled])
+    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [], received: rc.data || [] })
+  }, [pid, enabled, self])
   useEffect(() => { load() }, [load])
   return [s, load]
 }
@@ -33,7 +35,7 @@ export default function PersonPage({ id, mine }) {
   const see = !!p && P.seePerson(p.id)
   const manage = !!p && P.managePerson(p.id)
   const self = p?.id === d.me.id
-  const [priv, reloadPriv] = usePrivate(id, !!p)
+  const [priv, reloadPriv] = usePrivate(id, !!p, self)
   const [invite, setInvite] = useState(null)
   const [confirm, setConfirm] = useState('')
   if (!p) return <section className="band"><Empty title="Person not found"><a href="#/people">Back to people</a></Empty></section>
@@ -156,11 +158,12 @@ export default function PersonPage({ id, mine }) {
         </section>
         <Appraisals p={p} items={priv.appraisals} priv={priv_} editable />
       </>}
-      {!manage && self && priv.appraisals.length > 0 && <Appraisals p={p} items={priv.appraisals} priv={priv_} />}
+      {!manage && self && <Appraisals p={p} items={priv.appraisals} priv={priv_} />}
 
       <section className="sec"><h3>Peer feedback</h3>
         {manage && <ScoreGraph entries={fbEntries} labels={FEEDBACK} title="Peer feedback" onOpen={() => setOpen('fb')} />}
-        {!manage && !self && <p className="note">Only {p.name.split(' ')[0]}’s product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners read feedback.</p>}
+        {self && <ReceivedFeedback items={priv.received} />}
+        {!manage && !self && <p className="note">{p.name.split(' ')[0]} reads your feedback without your name. {p.name.split(' ')[0]}’s product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners read it with your name.</p>}
         {!manage && myRatings.length > 0 && myRatings.map(r => (
           <div className="mem" key={r.id}><span className="nm">Your feedback · {r.score}/5</span><span className="note">{r.comment}</span><span className="note">{fmt(r.created_at)}</span>
             <button className="x" aria-label="Remove your feedback" onClick={() => priv_(supabase.from('peer_ratings').delete().eq('id', r.id), 'Feedback removed.')}>×</button></div>
@@ -309,6 +312,18 @@ function History({ p, items, reload }) {
   )
 }
 
+// Feedback you received from colleagues, without their names
+function ReceivedFeedback({ items }) {
+  if (!items.length) return <p className="empty">No feedback received yet.</p>
+  const avg = items.reduce((t, r) => t + r.score, 0) / items.length
+  return (<>
+    <p className="note">Feedback you received from colleagues · {items.length} × · average {avg.toFixed(1)} / 5. You don’t see who gave it.</p>
+    <div className="fbl">{items.map(r => (
+      <div className="mem" key={r.id}><span className="nm"><Pill tone="">{r.score}/5 · {FEEDBACK[r.score - 1]}</Pill></span><span>{r.comment || <span className="note">No comment</span>}</span><span className="note">{fmt(r.created_at)}</span></div>
+    ))}</div>
+  </>)
+}
+
 function Appraisals({ p, items, priv, editable }) {
   const d = useApp()
   const nameOf = pid => d.people.find(x => x.id === pid)?.name || '—'
@@ -332,7 +347,7 @@ function Appraisals({ p, items, priv, editable }) {
             </tr>
           ))}</tbody>
         </table></div>
-      ) : <p className="empty">No appraisals yet.</p>}
+      ) : <p className="empty">{editable ? 'No appraisals yet.' : 'No appraisals shared with you yet.'}</p>}
       {editable && (
         <form className="add" onSubmit={add}>
           <input name="date" type="date" aria-label="Date" defaultValue={today()} />

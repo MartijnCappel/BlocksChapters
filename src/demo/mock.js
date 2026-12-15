@@ -319,6 +319,10 @@ class Query {
 const quarterStart = d => { const x = new Date(d + 'T00:00:00'); return new Date(x.getFullYear(), Math.floor(x.getMonth() / 3) * 3, 1) }
 const qLabel = d => `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`
 const RPC = {
+  my_feedback() {
+    return db.peer_ratings.filter(r => r.person_id === myId()).sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map(r => ({ id: r.id, score: r.score, comment: r.comment, created_at: r.created_at }))
+  },
   headcount() {
     if (!vdr()) return []
     const t = today(), out = {}
