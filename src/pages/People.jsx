@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Fragment } from 'react'
-import { ORGS, FUNCS, MOOD, tenure, byRelevance } from '../lib.js'
+import { ORGS, FUNCS, byRelevance } from '../lib.js'
 import { useApp, OrgTag, Empty, MineTag } from '../ui.jsx'
 import { AddPersonDialog } from './Invite.jsx'
 
@@ -16,13 +16,12 @@ export default function People() {
   const list = d.people.filter(p => (left ? !p.active : p.active) && (!org || p.org === org) && (!fn || p.func === fn)
     && (!q || (p.name + ' ' + p.func + ' ' + (p.title || '')).toLowerCase().includes(q.toLowerCase()))).sort(byRelevance(d.rel, 'person'))
   const nRel = list.filter(p => d.rel.person(p.id)).length
-  const cols = 5 + (list.some(p => d.details[p.id]) ? 2 : 0)
-  const anyDetails = list.some(p => d.details[p.id])
+  const cols = 5
 
   return (
     <section className="band">
       <h1>People</h1>
-      <p className="note">{list.length} shown. People relevant to you come first, in green. Personal details are only shown for people you’re responsible for.</p>
+      <p className="note">{list.length} shown. People relevant to you come first, in green. Open a person for more.</p>
       <div className="bar">
         <input className="grow" type="search" placeholder="Search name, title or function" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Organisation" value={org} onChange={e => setOrg(e.target.value)}><option value="">All organisations</option>{ORGS.map(o => <option key={o}>{o}</option>)}</select>
@@ -32,9 +31,8 @@ export default function People() {
       </div>
       {list.length ? (
         <div className="scroll"><table className="stack">
-          <thead><tr><th>Name</th><th>Organisation</th><th>Function</th><th>Blocks</th><th>Chapters</th>{anyDetails && <><th className="num">At account</th><th>Mood</th></>}</tr></thead>
+          <thead><tr><th>Name</th><th>Organisation</th><th>Function</th><th>Blocks</th><th>Chapters</th></tr></thead>
           <tbody>{list.map((p, i) => {
-            const det = d.details[p.id]
             const why = d.rel.person(p.id)
             const head = i === 0 && nRel ? `Relevant to you · ${nRel}` : i === nRel && nRel ? 'Everyone else' : null
             return (
@@ -46,7 +44,6 @@ export default function People() {
                 <td data-l="Function">{p.func}</td>
                 <td data-l="Blocks">{d.bm.filter(m => m.person_id === p.id).map(m => bname(m.block_id)).filter(Boolean).join(', ') || '—'}</td>
                 <td data-l="Chapters">{d.cm.filter(m => m.person_id === p.id).map(m => cname(m.chapter_id)).filter(Boolean).join(', ') || '—'}</td>
-                {anyDetails && <><td className="num" data-l="At account">{det ? tenure(det.join_date) : ''}</td><td data-l="Mood">{det?.mood ? MOOD[det.mood - 1] : ''}</td></>}
               </tr>
               </Fragment>
             )
