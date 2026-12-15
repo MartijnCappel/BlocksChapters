@@ -1,27 +1,47 @@
 import { useEffect, useState } from 'react'
-import { supabase, fmt, byRelevance } from '../lib.js'
+import { supabase, fmt, today, byRelevance } from '../lib.js'
 import { useApp, OrgTag, Pill, link, BlockLink } from '../ui.jsx'
 import { teamOf } from './Blocks.jsx'
 
-export default function Capacity() {
-  const d = useApp()
-  const [hc, setHc] = useState([])
-  const [flow, setFlow] = useState([])
-  const [upcoming, setUpcoming] = useState([])
-  useEffect(() => {
-    const now = new Date()
-    const from = new Date(now.getFullYear(), now.getMonth() - 15, 1).toISOString().slice(0, 10)
-    const to = new Date(now.getFullYear(), now.getMonth() + 6, 1).toISOString().slice(0, 10)
-    supabase.rpc('headcount').then(r => setHc(r.data || []))
-    supabase.rpc('capacity_flow', { from_date: from, to_date: to }).then(r => setFlow(r.data || []))
-    supabase.rpc('capacity_upcoming').then(r => setUpcoming(r.data || []))
-  }, [d.people])
+const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+const qStart = s => { const x = new Date(s + 'T00:00:00'); return ymd(new Date(x.getFullYear(), Math.floor(x.getMonth() / 3) * 3, 1)) }
+const qLabel = s => { const x = new Date(s + 'T00:00:00'); return `${x.getFullYear()} Q${Math.floor(x.getMonth() / 3) + 1}` }
 
+// Capacity for a scope: the whole value domain (Value Domain Responsibility, from counts in the database)
+// or the people and blocks a product owner, chapter lead or manager is responsible for (from their details).
+export default function Capacity({ scope }) {
+  const d = useApp()
+  const whole = !scope || (scope.full && d.perms.vdr)
+  const [srv, setSrv] = useState({ hc: [], flow: [], upcoming: [] })
+  const now = new Date()
+  const from = ymd(new Date(now.getFullYear(), now.getMonth() - 15, 1)), to = ymd(new Date(now.getFullYear(), now.getMonth() + 6, 1))
+  useEffect(() => {
+    if (!whole) return
+    Promise.all([supabase.rpc('headcount'), supabase.rpc('capacity_flow', { from_date: from, to_date: to }), supabase.rpc('capacity_upcoming')])
+      .then(([a, b, c]) => setSrv({ hc: a.data || [], flow: b.data || [], upcoming: c.data || [] }))
+  }, [d.people, whole, from, to])
+
+  const people = whole ? d.people : scope.people
+  const inScope = whole ? () => true : pid => scope.peopleIds.has(pid)
+  let hc = srv.hc, flow = srv.flow, upcoming = srv.upcoming
+  if (!whole) {
+    const t = today(), det = p => d.details[p.id] || {}
+    const here = people.filter(p => p.active && (!det(p).join_date || det(p).join_date <= t) && (!det(p).end_date || det(p).end_date > t))
+    hc = ['ABN AMRO', 'TCS'].map(org => ({ org, total: here.filter(p => p.org === org).length }))
+    flow = []
+    for (let q = qStart(from); q <= to; q = ymd(new Date(new Date(q + 'T00:00:00').getFullYear(), new Date(q + 'T00:00:00').getMonth() + 3, 1))) {
+      flow.push({ quarter: qLabel(q), inflow: people.filter(p => det(p).join_date && qStart(det(p).join_date) === q).length, outflow: people.filter(p => det(p).end_date && qStart(det(p).end_date) === q).length })
+    }
+    upcoming = [
+      ...people.filter(p => det(p).join_date > t).map(p => ({ person_id: p.id, name: p.name, org: p.org, change: 'Starts', on_date: det(p).join_date })),
+      ...people.filter(p => det(p).end_date >= t).map(p => ({ person_id: p.id, name: p.name, org: p.org, change: 'Leaves', on_date: det(p).end_date })),
+    ].sort((a, b) => a.on_date.localeCompare(b.on_date))
+  }
   const n = org => hc.find(h => h.org === org)?.total || 0
-  const engineers = d.people.filter(p => p.active && p.func === 'Engineer').length
+  const engineers = people.filter(p => p.active && p.func === 'Engineer').length
   const mx = Math.max(1, ...flow.flatMap(f => [f.inflow, f.outflow]))
-  const rows = [...d.blocks].sort(byRelevance(d.rel, 'block')).map(b => {
-    const t = teamOf(d, b.id)
+  const rows = (whole ? [...d.blocks] : scope.blocks).sort(byRelevance(d.rel, 'block')).map(b => {
+    const t = teamOf(d, b.id).filter(m => inScope(m.p.id))
     return { b, total: t.length, abn: t.filter(m => m.p.org === 'ABN AMRO').length, tcs: t.filter(m => m.p.org === 'TCS').length, en: t.filter(m => m.role === 'Engineer').length }
   })
   const bmax = Math.max(1, ...rows.map(r => r.total))
@@ -30,10 +50,10 @@ export default function Capacity() {
   return (<>
     <section className="band hero">
       <div className="figs">
-        <div><div className="big">{n('ABN AMRO') + n('TCS')}</div><span>people at the account now</span></div>
+        <div><div className="big">{n('ABN AMRO') + n('TCS')}</div><span>{whole ? 'people at the account now' : 'of your people at the account now'}</span></div>
         <div className="fig"><b>{n('ABN AMRO')} / {n('TCS')}</b><span>ABN AMRO / TCS</span></div>
         <div className="fig"><b>{engineers}</b><span>engineers</span></div>
-        {d.perms.seeCapacityNames && <div className="fig"><b>+{ins} / −{outs}</b><span>planned inflow / outflow</span></div>}
+        <div className="fig"><b>+{ins} / −{outs}</b><span>planned inflow / outflow</span></div>
       </div>
     </section>
     <section className="band">
@@ -63,10 +83,11 @@ export default function Capacity() {
                 </tr>
               ))}</tbody>
             </table></div>
-          ) : <p className="empty">{d.perms.seeCapacityNames ? 'No planned starts or departures.' : 'No planned starts or departures among the people you’re responsible for.'}</p>}
+          ) : <p className="empty">{whole ? 'No planned starts or departures.' : 'No planned starts or departures among the people you’re responsible for.'}</p>}
         </div>
         <div>
           <h2>People per block</h2>
+          {!whole && <p className="note">Only the people you’re responsible for are counted.</p>}
           <div className="legend"><span><i className="i-abn" />ABN AMRO</span><span><i className="i-tcs" />TCS</span></div>
           <div className="rows">
             {rows.map(r => (

@@ -445,3 +445,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .selfadd label.file input { max-width: 220px }
 img.shot { height: 48px; max-width: 120px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block }
 h4.subh { margin: 14px 0 6px; font-size: 14px }
+
+/* Dashboards: sub-tabs and small tallies */
+.dash-head { padding-bottom: 0 }
+.subtabs { display: flex; gap: 4px; margin-top: 14px; border-bottom: 1px solid var(--line); overflow-x: auto }
+.subtabs a { padding: 10px 16px; text-decoration: none; color: var(--mute); font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap }
+.subtabs a:hover { color: var(--ink) }
+.subtabs a[aria-current=page] { color: var(--brand-dk); border-bottom-color: var(--y, #f3c000) }
+.tallyv { display: inline-flex; align-items: center; gap: 5px }

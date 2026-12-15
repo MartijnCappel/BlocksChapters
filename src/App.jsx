@@ -9,7 +9,7 @@ import { Blocks, BlockPage } from './pages/Blocks.jsx'
 import { Chapters, ChapterPage } from './pages/Chapters.jsx'
 import People from './pages/People.jsx'
 import PersonPage from './pages/Person.jsx'
-import Capacity from './pages/Capacity.jsx'
+import Dashboards, { canSeeDashboards } from './pages/Dashboards.jsx'
 import Admin from './pages/Admin.jsx'
 import ITPlan, { RoadmapTab } from './pages/ITPlan.jsx'
 
@@ -106,14 +106,15 @@ function Main({ session }) {
   const [view, id] = route
   const tabs = [['blocks', 'Blocks'], ['chapters', 'Chapters'], ['people', 'People'],
     ...(perms.roadmapTab ? [['roadmap', 'Strategic Roadmap']] : []),
-    ...(perms.vdr ? [['itplan', 'IT Plan'], ['capacity', 'Capacity']] : []),
+    ...(perms.vdr ? [['itplan', 'IT Plan']] : []),
+    ...(canSeeDashboards(ctx) ? [['dashboards', 'Dashboards']] : []),
     ['me', 'My profile'], ...(perms.owner ? [['admin', 'Users & roles']] : [])]
   const noAccess = <section className="band"><div className="panel empty-state"><h3>No access</h3><p className="note">This tab is only available to people with Value Domain Responsibility{view === 'roadmap' ? ' and roadmap managers' : ''}.</p></div></section>
   let page
   if (view === 'blocks') page = id ? <BlockPage id={id} /> : <Blocks />
   else if (view === 'chapters') page = id ? <ChapterPage id={id} /> : <Chapters />
   else if (view === 'people') page = id ? <PersonPage id={id} /> : <People />
-  else if (view === 'capacity') page = perms.vdr ? <Capacity /> : noAccess
+  else if (view === 'dashboards' || view === 'capacity') page = canSeeDashboards(ctx) ? <Dashboards sub={view === 'capacity' ? 'capacity' : id} /> : <section className="band"><div className="panel empty-state"><h3>No access</h3><p className="note">Dashboards are for managers, product owners and chapter leads.</p></div></section>
   else if (view === 'itplan') page = perms.vdr ? <ITPlan /> : noAccess
   else if (view === 'roadmap') page = perms.roadmapTab ? <RoadmapTab /> : noAccess
   else if (view === 'me') page = <PersonPage id={data.me.id} mine />
@@ -130,7 +131,7 @@ function Main({ session }) {
           <span className="who">{data.me.name}{data.me.app_roles.length ? ' · ' + data.me.app_roles.map(r => r.replace('_', ' ')).join(', ') : ''}</span>
         </div>
         <nav className="tabs" aria-label="Main">
-          {tabs.map(([k, l]) => <a key={k} href={'#/' + k} aria-current={view === k ? 'page' : undefined}>{l}</a>)}
+          {tabs.map(([k, l]) => <a key={k} href={'#/' + k} aria-current={view === k || (k === 'dashboards' && view === 'capacity') ? 'page' : undefined}>{l}</a>)}
         </nav>
         <div className="acct">
           <a href="#/password">Change password</a>
