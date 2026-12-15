@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase, BLOCK_ROLES, RAG_LABEL, fmt, today, byRelevance } from '../lib.js'
-import { useApp, Rag, Pill, OrgTag, Empty, Field, MineTag, link } from '../ui.jsx'
+import { useApp, Rag, Pill, OrgTag, Empty, Field, MineTag, link, BlockLink } from '../ui.jsx'
 import { BlockPlan } from './ITPlan.jsx'
 
 export function teamOf(d, bid) {
@@ -58,7 +58,7 @@ function BlockCard({ b }) {
     return d.itb.filter(a => a.block_id === b.id && ids.has(a.item_id)).map(a => a.rag)
   }
   return (
-    <a className={'card' + (d.rel.block(b.id) ? ' mine' : '')} href={link('blocks/' + b.id)}>
+    <BlockLink id={b.id} className={'card' + (d.rel.block(b.id) ? ' mine' : '')}>
       <MineTag reason={d.rel.block(b.id)} />
       <div className="ch"><Rag rag={b.rag} /><h3>{b.name}</h3></div>
       {b.purpose && <p className="sub">{b.purpose}</p>}
@@ -74,7 +74,7 @@ function BlockCard({ b }) {
         <StatusCount label="Milestones" rags={ratings('milestone')} />
       </div>
       <div className="chips"><Pill tone={b.in_control ? '' : 'no'}>{b.in_control ? 'In control' : 'Not in control'}</Pill></div>
-    </a>
+    </BlockLink>
   )
 }
 
@@ -100,6 +100,7 @@ export function BlockPage({ id }) {
   const b = d.blocks.find(x => x.id === id)
   if (!b) return <section className="band"><Empty title="Block not found">It may have been deleted. <a href="#/blocks">Back to blocks</a></Empty></section>
   const P = d.perms
+  if (!P.openBlock(b.id)) return <section className="band"><Empty title={b.name}>Only the people working in this block and people with a value-domain-wide role can open it. <a href="#/blocks">Back to blocks</a></Empty></section>
   const status = P.editBlockStatus(b.id), road = P.editRoadmap(b.id), team = P.editBlockTeam(b.id)
   const t = teamOf(d, b.id)
   const save = patch => d.run(supabase.from('blocks').update(patch).eq('id', b.id).select('id'), null, { expectRows: true })

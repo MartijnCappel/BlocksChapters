@@ -431,3 +431,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .colstate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 }
 .colstate .pill { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis }
 .colstate .x { all: unset; cursor: pointer; font-weight: 700; padding: 0 4px }
+
+/* Blocks the viewer may not open: shown, but not clickable */
+.locked { cursor: default }
+.card.locked:hover { transform: none; border-color: var(--line) }
+.card.locked::after { content: '🔒 Only for this block'; font-size: 12px; color: var(--mute); margin-top: auto }

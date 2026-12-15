@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, ORGS, FUNCS, MOOD, PERF, APP_ROLES, BLOCK_ROLES, fmt, tenure, today } from '../lib.js'
-import { useApp, OrgTag, Pill, Field, Scale, Empty, MineTag, link } from '../ui.jsx'
+import { useApp, OrgTag, Pill, Field, Scale, Empty, MineTag, link, BlockLink } from '../ui.jsx'
 import { adminCall, InviteDialog, suggestUsername } from './Invite.jsx'
 import { ScoreLogger, ScoreGraph, HistoryDialog } from './ScoreLog.jsx'
 import { ItemDialog, Due } from './ITPlan.jsx'
@@ -112,7 +112,7 @@ export default function PersonPage({ id, mine }) {
       <section className="sec"><h3>Blocks &amp; chapters now</h3>
         {myBlocks.map(m => (
           <div className="mem" key={m.block_id + m.role}>
-            <a className="nm" href={link('blocks/' + m.block_id)}>{bname(m.block_id)}</a><Pill tone="">{m.role}</Pill><span className="note nowrap">since {fmt(m.since)}</span>
+            <BlockLink id={m.block_id} className="nm">{bname(m.block_id)}</BlockLink><Pill tone="">{m.role}</Pill><span className="note nowrap">since {fmt(m.since)}</span>
             {P.editBlockTeam(m.block_id) && <button className="x" aria-label="Leave block" onClick={() => d.run(supabase.from('block_members').delete().match({ block_id: m.block_id, person_id: p.id, role: m.role }), 'Moved to history.').then(reloadPriv)}>×</button>}
           </div>
         ))}

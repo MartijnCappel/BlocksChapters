@@ -68,6 +68,8 @@ export function makePerms(d) {
   const p = {
     owner, has,
     managePeople: owner || has('capacity_manager'),
+    // A block opens for the people working in it and for anyone with a value-domain-wide role
+    openBlock: bid => roles.length > 0 || d.bm.some(m => m.block_id === bid && m.person_id === me?.id),
     seePerson(pid) {
       if (!me) return false
       if (pid === me.id || owner) return true

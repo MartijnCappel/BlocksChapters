@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, fmt, byRelevance } from '../lib.js'
-import { useApp, OrgTag, Pill, link } from '../ui.jsx'
+import { useApp, OrgTag, Pill, link, BlockLink } from '../ui.jsx'
 import { teamOf } from './Blocks.jsx'
 
 export default function Capacity() {
@@ -70,11 +70,11 @@ export default function Capacity() {
           <div className="legend"><span><i className="i-abn" />ABN AMRO</span><span><i className="i-tcs" />TCS</span></div>
           <div className="rows">
             {rows.map(r => (
-              <a key={r.b.id} className={'row' + (d.rel.block(r.b.id) ? ' mine' : '')} href={link('blocks/' + r.b.id)}>
+              <BlockLink key={r.b.id} id={r.b.id} className={'row' + (d.rel.block(r.b.id) ? ' mine' : '')}>
                 <span>{r.b.name}</span>
                 <div className="track" title={`${r.abn} ABN AMRO, ${r.tcs} TCS`}><i className="i-abn" style={{ width: r.abn / bmax * 100 + '%' }} /><i className="i-tcs" style={{ width: r.tcs / bmax * 100 + '%' }} /></div>
                 <span className="nowrap">{r.total} <span className="note">· {r.en} eng.</span></span>
-              </a>
+              </BlockLink>
             ))}
             {!rows.length && <p className="empty">No blocks yet.</p>}
           </div>

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { supabase, IT_TYPES, IT_TYPE_LABEL, IMPACT, IMPACT_RM, PRIORITY, PRIORITY_IT, BLOCK_CODES, RAG_LABEL, PLANS, fmt, today, byRelevance } from '../lib.js'
-import { useApp, Dialog, Empty, Impact, Rag, RagPicker, link } from '../ui.jsx'
+import { useApp, Dialog, Empty, Impact, Rag, RagPicker, link, BlockLink } from '../ui.jsx'
 
 const IMPACT_ORDER = Object.fromEntries(IMPACT.map((v, i) => [v, i]))
 const PRIO_ORDER = { 0: 0, 1: 1, 2: 2, 3: 3 }
@@ -138,14 +138,14 @@ function PlanOverview({ plan }) {
         {blocks.map(b => {
           const rows = all.filter(a => a.block_id === b.id)
           return (
-            <a key={b.id} className={'brag' + (d.rel.block(b.id) ? ' mine' : '')} href={link('blocks/' + b.id)}>
+            <BlockLink key={b.id} id={b.id} className={'brag' + (d.rel.block(b.id) ? ' mine' : '')}>
               <span className="ch"><Rag rag={b.rag} /><b>{b.name}</b></span>
               <span className="tally">
                 {['Green', 'Amber', 'Red', 'Black'].map(r => <span key={r} title={RAG_LABEL[r]}><i className={'rag ' + r} />{count(rows, r)}</span>)}
                 <span><i className="rag" />{rows.filter(a => !a.rag).length}</span>
               </span>
               <span className="note">{rows.length} items · block status {b.rag?.toLowerCase()}{b.in_control ? ', in control' : ', not in control'}</span>
-            </a>
+            </BlockLink>
           )
         })}
       </div>
@@ -423,7 +423,7 @@ export function ItemDialog({ item: initial, onClose, blockId }) {
             <div className="itrow" key={a.block_id}>
               <RagPicker value={a.rag} disabled={!can} label={bname(a.block_id)} onPick={r => rate(item.id, a.block_id, r)} />
               <div className="itmain">
-                <a href={link('blocks/' + a.block_id)} onClick={onClose}><b>{bname(a.block_id)}</b></a>
+                <BlockLink id={a.block_id} onClick={onClose}><b>{bname(a.block_id)}</b></BlockLink>
                 {item.plan === 'it' && <CodeInput value={a.code} can={can} onSave={c => setCode(item.id, a.block_id, c)} />}
                 <Assignees itemId={item.id} blockId={a.block_id} can={can} />
                 <LatestNote a={a} />

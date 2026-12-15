@@ -42,6 +42,13 @@ export const Empty = ({ title, children }) => (
   <div className="panel empty-state"><h3>{title}</h3><p className="note">{children}</p></div>
 )
 export const link = to => '#/' + to
+// Link to a block page, or plain text for people who may not open that block
+export function BlockLink({ id, className = '', children, ...rest }) {
+  const d = useApp()
+  return d.perms.openBlock(id)
+    ? <a className={className} href={link('blocks/' + id)} {...rest}>{children}</a>
+    : <span className={(className + ' locked').trim()} title="Only people in this block and people with a value-domain role can open it">{children}</span>
+}
 export const MineTag = ({ reason }) => reason ? <span className="mine-tag">{reason}</span> : null
 
 // Text, date, textarea or select that saves when it loses focus or changes
