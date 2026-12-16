@@ -472,3 +472,5 @@ h4.subh { margin: 14px 0 6px; font-size: 14px }
 .teamfilter .chip[aria-pressed=true] { background: var(--brand-dk); border-color: var(--brand-dk); color: #fff }
 .teamfilter .chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px }
 .teamfilter .link { all: unset; cursor: pointer; color: var(--brand-dk); font-size: 13px; text-decoration: underline; margin-left: 4px }
+.onsite-t input, .onsite-t select { width: 100%; min-width: 110px; box-sizing: border-box }
+.onsite-t tr.closed td { color: var(--mute) }

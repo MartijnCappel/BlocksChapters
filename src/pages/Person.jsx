@@ -150,7 +150,7 @@ export default function PersonPage({ id, mine }) {
         <section className="sec"><h3>Aspirations</h3>
           <div className="form2"><Field label="What would they like to do or grow into?" type="area" value={det.aspirations} onSave={v => saveDetails({ aspirations: v })} /></div>
         </section>
-        {p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} log={priv.onsiteLog} priv={priv_} />}
+        {p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} priv={priv_} />}
         <History p={p} items={priv.history} reload={reloadPriv} />
       </> : (
         <section className="sec"><h3>Personal</h3><p className="note">Personal details are only visible to {p.name.split(' ')[0]}, their product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners.</p></section>
@@ -365,14 +365,19 @@ function LocationField({ value, disabled, onSave }) {
 const ONSITE_STATUS = ['Proposed', 'Approved', 'VISA', 'Planned', 'In progress', 'Ended', 'Cancelled']
 const CLOSED = ['Ended', 'Cancelled']
 const onsiteTone = s => s === 'Cancelled' ? 'no' : s === 'Ended' ? '' : s === 'In progress' ? 'ok' : ''
-function Onsite({ p, visits, log, priv }) {
+function Onsite({ p, visits, priv }) {
   const d = useApp()
   const can = d.perms.manageOnsite(p.id)
   const first = p.name.split(' ')[0]
-  const open = visits.filter(v => !CLOSED.includes(v.status))
-  const closed = visits.filter(v => CLOSED.includes(v.status))
-  const nameOf = id => d.people.find(x => x.id === id)?.name || '—'
+  // one line per visit; changing the status updates that line
+  const rows = [...visits].sort((a, b) => CLOSED.includes(a.status) - CLOSED.includes(b.status) || b.start_date.localeCompare(a.start_date))
   const upd = (v, patch, msg) => priv(supabase.from('onsite_visits').update(patch).eq('id', v.id), msg)
+  const setDate = (v, k, x) => {
+    const n = { start_date: v.start_date, end_date: v.end_date, [k]: x || null }
+    if (k === 'start_date' && !x) return
+    if (n.end_date && n.end_date < n.start_date) return priv(Promise.resolve({ error: { message: 'The end date is before the start date.' } }))
+    upd(v, { [k]: x || null }, 'Date saved.')
+  }
   const add = async e => {
     e.preventDefault(); const f = e.currentTarget; const x = Object.fromEntries(new FormData(f))
     if (!x.start) return priv(Promise.resolve({ error: { message: 'Choose a start date.' } }))
@@ -381,24 +386,29 @@ function Onsite({ p, visits, log, priv }) {
   }
   return (
     <section className="sec"><h3>Onsite</h3>
-      <p className="note">Onsite visits of {first}. Kept by TCS managers and owners{can ? '' : '; you can only read them'}. Every change is logged.</p>
-      {open.map(v => (
-        <div className="onsite" key={v.id}>
-          <div className="os-top"><b>{v.destination}</b><Pill tone={onsiteTone(v.status)}>{v.status}</Pill><span className="note">{fmt(v.start_date)} – {v.end_date ? fmt(v.end_date) : 'no end date yet'}</span></div>
-          {can ? <>
-            <div className="seg wrap" role="radiogroup" aria-label="Onsite status">{ONSITE_STATUS.map(s => (
-              <button type="button" key={s} role="radio" aria-checked={v.status === s} onClick={() => v.status !== s && upd(v, { status: s }, CLOSED.includes(s) ? `Visit ${s.toLowerCase()} and logged.` : 'Status saved.')}>{s}</button>
-            ))}</div>
-            <div className="form2">
-              <Field label="Destination" value={v.destination} onSave={x => x && upd(v, { destination: x })} />
-              <Field label="Start date" type="date" value={v.start_date} onSave={x => x && upd(v, { start_date: x })} />
-              <Field label="End date (optional)" type="date" value={v.end_date} onSave={x => upd(v, { end_date: x })} />
-              <Field label="Note" value={v.note} onSave={x => upd(v, { note: x })} />
-            </div>
-          </> : v.note && <p>{v.note}</p>}
-        </div>
-      ))}
-      {!open.length && <p className="empty">No current onsite visit.</p>}
+      <p className="note">Onsite visits of {first}, one line per visit. Kept by TCS managers and owners{can ? '' : '; you can only read them'}. Ended and cancelled visits stay in the list with their dates.</p>
+      {rows.length ? (
+        <div className="scroll"><table className="stack onsite-t">
+          <thead><tr><th>Destination</th><th>Start</th><th>End</th><th>Status</th><th>Note</th></tr></thead>
+          <tbody>{rows.map(v => (
+            <tr key={v.id} className={CLOSED.includes(v.status) ? 'closed' : ''}>
+              {can ? <>
+                <td data-l="Destination"><input aria-label="Destination" defaultValue={v.destination} onBlur={e => { const x = e.target.value.trim(); if (x && x !== v.destination) upd(v, { destination: x }, 'Destination saved.') }} /></td>
+                <td data-l="Start"><input type="date" aria-label="Start date" defaultValue={v.start_date} onBlur={e => e.target.value !== v.start_date && setDate(v, 'start_date', e.target.value)} /></td>
+                <td data-l="End"><input type="date" aria-label="End date" defaultValue={v.end_date || ''} onBlur={e => e.target.value !== (v.end_date || '') && setDate(v, 'end_date', e.target.value)} /></td>
+                <td data-l="Status"><select aria-label="Status" value={v.status} onChange={e => upd(v, { status: e.target.value }, 'Status saved.')}>{ONSITE_STATUS.map(s => <option key={s}>{s}</option>)}</select></td>
+                <td data-l="Note"><input aria-label="Note" defaultValue={v.note || ''} placeholder="—" onBlur={e => { const x = e.target.value.trim() || null; if (x !== (v.note || null)) upd(v, { note: x }, 'Note saved.') }} /></td>
+              </> : <>
+                <td data-l="Destination">{v.destination}</td>
+                <td data-l="Start" className="nowrap">{fmt(v.start_date)}</td>
+                <td data-l="End" className="nowrap">{v.end_date ? fmt(v.end_date) : '—'}</td>
+                <td data-l="Status"><Pill tone={onsiteTone(v.status)}>{v.status}</Pill></td>
+                <td data-l="Note">{v.note || '—'}</td>
+              </>}
+            </tr>
+          ))}</tbody>
+        </table></div>
+      ) : <p className="empty">No onsite visits yet.</p>}
       {can && (
         <details className="selfadd">
           <summary>+ Add an onsite visit</summary>
@@ -410,21 +420,6 @@ function Onsite({ p, visits, log, priv }) {
             <input name="note" placeholder="Note, e.g. purpose of the visit" aria-label="Note" className="grow3" />
             <button className="btn">Add visit</button>
           </form>
-        </details>
-      )}
-      {(closed.length > 0 || log.length > 0) && (
-        <details className="oslog">
-          <summary>Onsite history · {closed.length} ended or cancelled · {log.length} changes</summary>
-          {closed.length > 0 && <div className="scroll"><table className="stack">
-            <thead><tr><th>Destination</th><th>From</th><th>To</th><th>Outcome</th><th>Note</th></tr></thead>
-            <tbody>{closed.map(v => (
-              <tr key={v.id}><td data-l="Destination">{v.destination}</td><td data-l="From">{fmt(v.start_date)}</td><td data-l="To">{v.end_date ? fmt(v.end_date) : '—'}</td>
-                <td data-l="Outcome"><Pill tone={onsiteTone(v.status)}>{v.status}</Pill></td><td data-l="Note">{v.note || '—'}</td></tr>
-            ))}</tbody>
-          </table></div>}
-          <ul className="loglist">{log.map(l => (
-            <li key={l.id}><span className="note nowrap">{fmt(l.created_at)}</span> <Pill tone={onsiteTone(l.status)}>{l.status}</Pill> {l.note} <span className="note">· {l.destination} {fmt(l.start_date)}{l.end_date ? ' – ' + fmt(l.end_date) : ''} · by {nameOf(l.author_id)}</span></li>
-          ))}</ul>
         </details>
       )}
     </section>
