@@ -52,30 +52,32 @@ export default function Dashboards({ sub = 'capacity' }) {
     scope = { ...base, filtered: true, blocks: base.blocks.filter(b => sel.has(b.id)), people, peopleIds: new Set(people.map(p => p.id)) }
   }
   const teams = [...base.blocks].sort((x, y) => x.position - y.position || x.name.localeCompare(y.name))
-  return (<>
-    <section className="band dash-head">
-      <h1>Dashboards</h1>
-      <p className="note">{base.reasons.length ? <>Showing {base.reasons.join(' · ')}: {scope.blocks.length} {scope.blocks.length === 1 ? 'block' : 'blocks'}, {scope.people.length} people{valid.length ? ' in the selected teams' : ''}.</> : 'You aren’t responsible for any blocks or people yet, so there is nothing to show.'}</p>
-      {teams.length > 1 && (
-        <div className="teamfilter" role="group" aria-label="Filter on teams">
+  const filter = teams.length > 1 ? (
+    <section className="band filterband">
+      <div className="teamfilter" role="group" aria-label="Filter on teams">
           <span className="note">Teams:</span>
           <button type="button" className="chip" aria-pressed={!valid.length} onClick={() => save([])}>All {teams.length}</button>
           {teams.map(b => <button type="button" key={b.id} className="chip" aria-pressed={valid.includes(b.id)} onClick={() => toggle(b.id)}>{b.name}</button>)}
           {valid.length > 0 && <button type="button" className="link" onClick={() => save([])}>Clear ({valid.length} selected)</button>}
         </div>
-      )}
+    </section>
+  ) : null
+  return (<>
+    <section className="band dash-head">
+      <h1>Dashboards</h1>
+      <p className="note">{base.reasons.length ? <>Showing {base.reasons.join(' · ')}: {scope.blocks.length} {scope.blocks.length === 1 ? 'block' : 'blocks'}, {scope.people.length} people{valid.length ? ' in the selected teams' : ''}.</> : 'You aren’t responsible for any blocks or people yet, so there is nothing to show.'}</p>
       <nav className="subtabs" aria-label="Dashboards">
         {SUBTABS.map(([k, l]) => <a key={k} href={link('dashboards/' + k)} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}
       </nav>
     </section>
-    {tab === 'capacity' && <Capacity scope={scope} />}
-    {tab === 'team' && <Team scope={scope} />}
-    {tab === 'work' && <Work scope={scope} />}
+    {tab === 'capacity' && <Capacity scope={scope} filter={filter} />}
+    {tab === 'team' && <Team scope={scope} filter={filter} />}
+    {tab === 'work' && <Work scope={scope} filter={filter} />}
   </>)
 }
 
 // People you're responsible for: where they work, how long, how they feel
-function Team({ scope }) {
+function Team({ scope, filter }) {
   const d = useApp()
   const [q, setQ] = useState('')
   const bname = id => d.blocks.find(b => b.id === id)?.name
@@ -97,6 +99,7 @@ function Team({ scope }) {
         <div className="fig"><b>{noLogin.length}</b><span>without a login</span></div>
       </div>
     </section>
+    {filter}
     <section className="band">
       <div className="bar"><input className="grow" type="search" placeholder="Search name or title" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
       {list.length ? (
@@ -123,7 +126,7 @@ function Team({ scope }) {
 }
 
 // Plan items of your blocks: what is overdue, due soon, red or not rated yet
-function Work({ scope }) {
+function Work({ scope, filter }) {
   const d = useApp()
   const [open, setOpen] = useState(null)
   const t = today(), soon = inDays(91)
@@ -152,6 +155,7 @@ function Work({ scope }) {
         <div className="fig"><b>{unrated.length}</b><span>not rated yet</span></div>
       </div>
     </section>
+    {filter}
     <section className="band">
       <h2>Per block</h2>
       {per.length ? (

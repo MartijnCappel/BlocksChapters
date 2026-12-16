@@ -9,7 +9,7 @@ const qLabel = s => { const x = new Date(s + 'T00:00:00'); return `${x.getFullYe
 
 // Capacity for a scope: the whole value domain (Value Domain Responsibility, from counts in the database)
 // or the people and blocks a product owner, chapter lead or manager is responsible for (from their details).
-export default function Capacity({ scope }) {
+export default function Capacity({ scope, filter = null }) {
   const d = useApp()
   const whole = !scope || (scope.full && d.perms.vdr && !scope.filtered)
   const [srv, setSrv] = useState({ hc: [], flow: [], upcoming: [] })
@@ -56,6 +56,7 @@ export default function Capacity({ scope }) {
         <div className="fig"><b>+{ins} / −{outs}</b><span>planned inflow / outflow</span></div>
       </div>
     </section>
+    {filter}
     <section className="band">
       <div className="cols">
         <div>

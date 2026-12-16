@@ -483,3 +483,5 @@ h4.subh { margin: 14px 0 6px; font-size: 14px }
 .hist-box { margin-top: 14px }
 form.add label.file { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); white-space: nowrap }
 form.add label.file input { width: auto }
+.filterband { padding-top: 14px; padding-bottom: 0 }
+.filterband .teamfilter { margin-top: 0 }
