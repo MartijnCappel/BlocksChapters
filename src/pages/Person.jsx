@@ -113,24 +113,23 @@ export default function PersonPage({ id, mine }) {
 
       <WorkItems p={p} />
 
-      <section className="sec"><h3>Blocks &amp; chapters now</h3>
+      <section className="sec"><h3>Blocks &amp; chapters</h3>
         {myBlocks.map(m => (
-          <div className="mem" key={m.block_id + m.role}>
-            <BlockLink id={m.block_id} className="nm">{bname(m.block_id)}</BlockLink><Pill tone="">{m.role}</Pill><span className="note nowrap">since {fmt(m.since)}</span>
-            {P.editBlockTeam(m.block_id) && <button className="x" aria-label="Leave block" onClick={() => d.run(supabase.from('block_members').delete().match({ block_id: m.block_id, person_id: p.id, role: m.role }), 'Moved to history.').then(reloadPriv)}>×</button>}
-          </div>
+          <Membership key={m.block_id + m.role} name={bname(m.block_id)} label={m.role} row={m} can={P.editBlockTeam(m.block_id)}
+            link={<BlockLink id={m.block_id} className="nm">{bname(m.block_id)}</BlockLink>}
+            table="block_members" match={{ block_id: m.block_id, person_id: p.id, role: m.role }} reload={reloadPriv} />
         ))}
         {myChapters.map(m => (
-          <div className="mem" key={m.chapter_id}>
-            <a className="nm" href={link('chapters/' + m.chapter_id)}>{cname(m.chapter_id)}</a><Pill tone="">Chapter member</Pill><span className="note nowrap">since {fmt(m.since)}</span>
-            {P.editChapter(m.chapter_id) && <button className="x" aria-label="Leave chapter" onClick={() => d.run(supabase.from('chapter_members').delete().match({ chapter_id: m.chapter_id, person_id: p.id }), 'Moved to history.').then(reloadPriv)}>×</button>}
-          </div>
+          <Membership key={m.chapter_id} name={cname(m.chapter_id)} label="Chapter member" row={m} can={P.editChapter(m.chapter_id)}
+            link={<a className="nm" href={link('chapters/' + m.chapter_id)}>{cname(m.chapter_id)}</a>}
+            table="chapter_members" match={{ chapter_id: m.chapter_id, person_id: p.id }} reload={reloadPriv} />
         ))}
         {d.chapters.filter(c => c.lead_id === p.id).map(c => (
           <div className="mem" key={'l' + c.id}><a className="nm" href={link('chapters/' + c.id)}>{c.name}</a><Pill tone="">Chapter lead</Pill><span className="note nowrap">since {fmt(c.lead_since)}</span></div>
         ))}
         {!myBlocks.length && !myChapters.length && !d.chapters.some(c => c.lead_id === p.id) && <p className="empty">Not in a block or chapter.</p>}
         {p.active && <JoinForms p={p} />}
+        {see && <History p={p} items={priv.history} reload={reloadPriv} />}
       </section>
 
       {see ? <>
@@ -151,7 +150,6 @@ export default function PersonPage({ id, mine }) {
           <div className="form2"><Field label="What would they like to do or grow into?" type="area" value={det.aspirations} onSave={v => saveDetails({ aspirations: v })} /></div>
         </section>
         {p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} priv={priv_} />}
-        <History p={p} items={priv.history} reload={reloadPriv} />
       </> : (
         <section className="sec"><h3>Personal</h3><p className="note">Personal details are only visible to {p.name.split(' ')[0]}, their product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners.</p></section>
       )}
@@ -265,6 +263,34 @@ function LoginCreate({ p, onCreated }) {
   )
 }
 
+// A current block or chapter membership: start date and an optional end date.
+// Once the end date has passed the membership moves to the history.
+function Membership({ label, row, can, link: nameLink, table, match, reload }) {
+  const d = useApp()
+  const t = today()
+  const save = async (k, x) => {
+    const n = { since: row.since, until: row.until, [k]: x || null }
+    if (k === 'since' && !x) return
+    if (n.until && n.until < n.since) return d.run(Promise.resolve({ error: { message: 'The end date is before the start date.' } }))
+    const past = k === 'until' && x && x < t
+    if (await d.run(supabase.from(table).update({ [k]: x || null }).match(match), past ? 'End date is in the past: moved to history.' : 'Date saved.', { reloadAfter: !past })) {
+      if (past) { await supabase.rpc('archive_ended_memberships'); await d.reload(); reload() }
+    }
+  }
+  return (
+    <div className="mem membership">
+      {nameLink}<Pill tone="">{label}</Pill>
+      {can ? (
+        <span className="dates">
+          <label><span>From</span><input type="date" defaultValue={row.since} aria-label="Start date" onBlur={e => e.target.value !== row.since && save('since', e.target.value)} /></label>
+          <label><span>Until</span><input type="date" defaultValue={row.until || ''} aria-label="End date" onBlur={e => e.target.value !== (row.until || '') && save('until', e.target.value)} /></label>
+        </span>
+      ) : <span className="note nowrap">since {fmt(row.since)}{row.until ? ' · until ' + fmt(row.until) : ''}</span>}
+      {can && <button className="x" aria-label="Remove now and move to history" title="Remove now and move to history" onClick={() => d.run(supabase.from(table).delete().match(match), 'Moved to history.').then(reload)}>×</button>}
+    </div>
+  )
+}
+
 function JoinForms({ p }) {
   const d = useApp()
   const blocks = d.blocks.filter(b => d.perms.editBlockTeam(b.id))
@@ -273,19 +299,25 @@ function JoinForms({ p }) {
     {blocks.length > 0 && (
       <form className="add" onSubmit={async e => {
         e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget))
-        await d.run(supabase.from('block_members').insert({ block_id: v.block_id, person_id: p.id, role: v.role }), 'Added to the block.')
+        if (v.until && v.until < (v.since || today())) return d.run(Promise.resolve({ error: { message: 'The end date is before the start date.' } }))
+        await d.run(supabase.from('block_members').insert({ block_id: v.block_id, person_id: p.id, role: v.role, since: v.since || today(), until: v.until || null }), 'Added to the block.')
       }}>
         <select name="block_id" aria-label="Block" required defaultValue=""><option value="" disabled>Block</option>{blocks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         <select name="role" aria-label="Role" defaultValue={BLOCK_ROLES.includes(p.func) ? p.func : 'Engineer'}>{BLOCK_ROLES.map(r => <option key={r}>{r}</option>)}</select>
+        <label className="file"><span>From</span><input name="since" type="date" aria-label="Start date" defaultValue={today()} required /></label>
+        <label className="file"><span>Until (optional)</span><input name="until" type="date" aria-label="End date" /></label>
         <button className="btn">Add to block</button>
       </form>
     )}
     {chapters.length > 0 && (
       <form className="add" onSubmit={async e => {
         e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget))
-        await d.run(supabase.from('chapter_members').insert({ chapter_id: v.chapter_id, person_id: p.id }), 'Added to the chapter.')
+        if (v.until && v.until < (v.since || today())) return d.run(Promise.resolve({ error: { message: 'The end date is before the start date.' } }))
+        await d.run(supabase.from('chapter_members').insert({ chapter_id: v.chapter_id, person_id: p.id, since: v.since || today(), until: v.until || null }), 'Added to the chapter.')
       }}>
         <select name="chapter_id" aria-label="Chapter" required defaultValue=""><option value="" disabled>Chapter</option>{chapters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <label className="file"><span>From</span><input name="since" type="date" aria-label="Start date" defaultValue={today()} required /></label>
+        <label className="file"><span>Until (optional)</span><input name="until" type="date" aria-label="End date" /></label>
         <button className="btn">Add to chapter</button>
       </form>
     )}
@@ -300,12 +332,13 @@ function History({ p, items, reload }) {
     if (ok) { f.reset(); reload() }
   }
   return (
-    <section className="sec"><h3>Previous blocks, chapters &amp; roles <span className="n">{items.length}</span></h3>
+    <details className="oslog hist-box">
+      <summary>History · previous blocks, chapters &amp; roles <span className="n">{items.length}</span></summary>
       {items.length ? <ul className="hist">{items.map(h => (
         <li key={h.id}><b>{h.name}</b> <span className="note">{h.kind}{h.role ? ' · ' + h.role : ''}</span>
           <button className="x" aria-label="Remove history entry" onClick={async () => { if (await d.run(supabase.from('person_history').delete().eq('id', h.id), null, { reloadAfter: false })) reload() }}>×</button>
           <br /><span className="note">{fmt(h.from_date)} – {fmt(h.to_date)}</span></li>
-      ))}</ul> : <p className="empty">Nothing recorded yet. Leaving a block or chapter is added here automatically.</p>}
+      ))}</ul> : <p className="empty">Nothing recorded yet. A block or chapter moves here when its end date has passed, or when someone is removed.</p>}
       <form className="add" onSubmit={add}>
         <select name="kind" aria-label="Type" defaultValue="Block">{['Block', 'Chapter', 'Other'].map(k => <option key={k}>{k}</option>)}</select>
         <input name="name" placeholder="Block, chapter or team" aria-label="Name" required />
@@ -314,7 +347,7 @@ function History({ p, items, reload }) {
         <input name="to_date" type="date" aria-label="To" />
         <button className="btn">Add</button>
       </form>
-    </section>
+    </details>
   )
 }
 

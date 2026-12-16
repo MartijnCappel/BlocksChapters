@@ -25,6 +25,8 @@ function useRoute() {
 }
 
 async function loadAll(userId) {
+  // memberships whose end date has passed move to the people's history first
+  await supabase.rpc('archive_ended_memberships').then(() => {}, () => {})
   const q = await Promise.all([
     supabase.from('blocks').select('*').order('position').order('name'),
     supabase.from('chapters').select('*').order('name'),

@@ -79,7 +79,7 @@ const P = {
   chapter_goal_log: { read: yes, insert: r => r.kind === 'note' && canEditChapter(db.chapter_goals.find(g => g.id === r.goal_id)?.chapter_id), update: () => false, del: () => false },
   chapters: { read: yes, insert: () => managePeople(), update: r => canEditChapter(r.id), del: () => managePeople() },
   block_members: { read: yes, insert: r => canEditBlockTeam(r.block_id), update: r => canEditBlockTeam(r.block_id), del: r => canEditBlockTeam(r.block_id) },
-  chapter_members: { read: yes, insert: r => canEditChapter(r.chapter_id), update: () => false, del: r => canEditChapter(r.chapter_id) },
+  chapter_members: { read: yes, insert: r => canEditChapter(r.chapter_id), update: r => canEditChapter(r.chapter_id), del: r => canEditChapter(r.chapter_id) },
 }
 const KEYS = {
   people: ['id'], person_details: ['person_id'], person_assessment: ['person_id'], person_history: ['id'], mood_log: ['id'], performance_log: ['id'],
@@ -107,8 +107,8 @@ const DEFAULTS = {
   it_item_assignees: () => ({ assigned_by: null, assigned_at: now() }),
   chapter_goals: () => ({ id: uuid(), owner: null, impact: null, due_date: null, description: null, rag: null, note: null, noted_at: null, rated_by: null, rated_at: null, created_by: null, created_at: now(), updated_at: now() }),
   chapter_goal_log: () => ({ id: Date.now() + Math.random(), kind: 'note', rag: null, note: null, author_id: null, created_at: now() }),
-  block_members: () => ({ since: today() }),
-  chapter_members: () => ({ since: today() }),
+  block_members: () => ({ since: today(), until: null }),
+  chapter_members: () => ({ since: today(), until: null }),
 }
 const sameKey = (t, a, b) => KEYS[t].every(k => a[k] === b[k])
 const rlsError = t => ({ message: `new row violates row-level security policy for table "${t}"` })
@@ -161,8 +161,8 @@ function beforeWrite(t, row, old) {
   if (t === 'peer_ratings' && row.person_id === row.rater_id) return 'You cannot rate yourself'
   return null
 }
-function history(person_id, kind, name, role, from_date) {
-  db.person_history.push({ ...DEFAULTS.person_history(), person_id, kind, name, role, from_date: from_date || null, to_date: today() })
+function history(person_id, kind, name, role, from_date, to_date) {
+  db.person_history.push({ ...DEFAULTS.person_history(), person_id, kind, name, role, from_date: from_date || null, to_date: to_date || today() })
 }
 // Current mood / performance follow the latest log entry
 function syncLog(t, pid) {
@@ -209,8 +209,8 @@ function logAssign(r, added) {
 function afterDelete(t, row) {
   if (t === 'it_item_assignees') logAssign(row, false)
   if (t === 'mood_log' || t === 'performance_log') syncLog(t, row.person_id)
-  if (t === 'block_members') { const b = db.blocks.find(x => x.id === row.block_id); if (b) history(row.person_id, 'Block', b.name, row.role, row.since) }
-  if (t === 'chapter_members') { const c = db.chapters.find(x => x.id === row.chapter_id); if (c) history(row.person_id, 'Chapter', c.name, 'Member', row.since) }
+  if (t === 'block_members') { const b = db.blocks.find(x => x.id === row.block_id); if (b) history(row.person_id, 'Block', b.name, row.role, row.since, row.until) }
+  if (t === 'chapter_members') { const c = db.chapters.find(x => x.id === row.chapter_id); if (c) history(row.person_id, 'Chapter', c.name, 'Member', row.since, row.until) }
 }
 function cascadeDelete(t, row) {
   if (t === 'it_items') { db.it_item_blocks = db.it_item_blocks.filter(r => r.item_id !== row.id); db.it_item_log = db.it_item_log.filter(r => r.item_id !== row.id); db.it_item_assignees = db.it_item_assignees.filter(r => r.item_id !== row.id) }
@@ -334,6 +334,16 @@ class Query {
 const quarterStart = d => { const x = new Date(d + 'T00:00:00'); return new Date(x.getFullYear(), Math.floor(x.getMonth() / 3) * 3, 1) }
 const qLabel = d => `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`
 const RPC = {
+  archive_ended_memberships() {
+    const t = today(); let n = 0
+    for (const tt of ['block_members', 'chapter_members']) {
+      const gone = db[tt].filter(m => m.until && m.until < t)
+      db[tt] = db[tt].filter(m => !(m.until && m.until < t))
+      gone.forEach(m => afterDelete(tt, m)); n += gone.length
+    }
+    if (n) persist()
+    return n
+  },
   my_feedback() {
     return db.peer_ratings.filter(r => r.person_id === myId()).sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map(r => ({ id: r.id, score: r.score, comment: r.comment, created_at: r.created_at }))

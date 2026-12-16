@@ -474,3 +474,12 @@ h4.subh { margin: 14px 0 6px; font-size: 14px }
 .teamfilter .link { all: unset; cursor: pointer; color: var(--brand-dk); font-size: 13px; text-decoration: underline; margin-left: 4px }
 .onsite-t input, .onsite-t select { width: 100%; min-width: 110px; box-sizing: border-box }
 .onsite-t tr.closed td { color: var(--mute) }
+
+/* Memberships with start and end date; history folded inside Blocks & chapters */
+.membership { flex-wrap: wrap }
+.membership .dates { display: inline-flex; gap: 10px; flex-wrap: wrap }
+.membership .dates label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute) }
+.membership .dates input { min-width: 140px }
+.hist-box { margin-top: 14px }
+form.add label.file { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); white-space: nowrap }
+form.add label.file input { width: auto }
