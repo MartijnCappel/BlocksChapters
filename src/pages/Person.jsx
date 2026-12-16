@@ -108,7 +108,14 @@ export default function PersonPage({ id, mine }) {
           <Field label="Colleague of" value={p.org} options={ORGS} disabled={!P.managePeople} onSave={v => v && savePerson({ org: v })} />
           <Field label="Function" value={p.func} options={FUNCS} disabled={!P.managePeople} onSave={v => v && savePerson({ func: v })} />
           <LocationField value={p.location} disabled={!editBasics && !P.manageOnsite(p.id)} onSave={v => savePerson({ location: v })} />
+          {see && <>
+            <Field label="Birthday" type="date" value={det.birthday} onSave={v => saveDetails({ birthday: v })} />
+            <Field label="Joined the account" type="date" value={det.join_date} onSave={v => saveDetails({ join_date: v })} />
+            <Field label="End date (leaving)" type="date" value={det.end_date} disabled={self && !P.owner} onSave={v => saveDetails({ end_date: v })} />
+          </>}
         </div>
+        <p className="note">{see ? `Birthday, start and end date are visible to ${self ? 'you, ' : ''}the product owner of their block, their chapter lead${p.org === 'TCS' ? ', TCS managers' : ''} and owners.`
+          : `Birthday, start and end date are only visible to ${p.name.split(' ')[0]}, their product owner, chapter lead${p.org === 'TCS' ? ', TCS managers' : ''} and owners.`}</p>
       </section>
 
       <WorkItems p={p} />
@@ -133,15 +140,6 @@ export default function PersonPage({ id, mine }) {
       </section>
 
       {see ? <>
-        <section className="sec"><h3>Personal</h3>
-          <p className="note">Visible to {self ? 'you, ' : ''}the product owner of their block, their chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners.</p>
-          <div className="form2">
-            <Field label="Email" type="email" value={det.email} onSave={v => saveDetails({ email: v })} />
-            <Field label="Birthday" type="date" value={det.birthday} onSave={v => saveDetails({ birthday: v })} />
-            <Field label="Joined the account" type="date" value={det.join_date} onSave={v => saveDetails({ join_date: v })} />
-            <Field label="End date (leaving)" type="date" value={det.end_date} disabled={self && !P.owner} onSave={v => saveDetails({ end_date: v })} />
-          </div>
-        </section>
         <section className="sec"><h3>Mood</h3>
           <ScoreGraph entries={moodEntries} labels={MOOD} title="Mood" onOpen={() => setOpen('mood')} />
           <ScoreLogger labels={MOOD} current={det.mood} noun="mood" onSave={(v, note) => logScore('mood_log', 'mood', v, note, 'Mood saved to the log.')} />
@@ -150,9 +148,7 @@ export default function PersonPage({ id, mine }) {
           <div className="form2"><Field label="What would they like to do or grow into?" type="area" value={det.aspirations} onSave={v => saveDetails({ aspirations: v })} /></div>
         </section>
         {p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} priv={priv_} />}
-      </> : (
-        <section className="sec"><h3>Personal</h3><p className="note">Personal details are only visible to {p.name.split(' ')[0]}, their product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners.</p></section>
-      )}
+      </> : null}
 
       {manage && <>
         <section className="sec"><h3>Performance</h3><p className="note">Not visible to {self ? 'the person themself' : p.name.split(' ')[0]}.</p>
@@ -326,11 +322,6 @@ function JoinForms({ p }) {
 
 function History({ p, items, reload }) {
   const d = useApp()
-  const add = async e => {
-    e.preventDefault(); const f = e.currentTarget; const v = Object.fromEntries(new FormData(f))
-    const ok = await d.run(supabase.from('person_history').insert({ person_id: p.id, kind: v.kind, name: v.name, role: v.role || null, from_date: v.from_date || null, to_date: v.to_date || null }), 'Added to history.', { reloadAfter: false })
-    if (ok) { f.reset(); reload() }
-  }
   return (
     <details className="oslog hist-box">
       <summary>History · previous blocks, chapters &amp; roles <span className="n">{items.length}</span></summary>
@@ -339,14 +330,6 @@ function History({ p, items, reload }) {
           <button className="x" aria-label="Remove history entry" onClick={async () => { if (await d.run(supabase.from('person_history').delete().eq('id', h.id), null, { reloadAfter: false })) reload() }}>×</button>
           <br /><span className="note">{fmt(h.from_date)} – {fmt(h.to_date)}</span></li>
       ))}</ul> : <p className="empty">Nothing recorded yet. A block or chapter moves here when its end date has passed, or when someone is removed.</p>}
-      <form className="add" onSubmit={add}>
-        <select name="kind" aria-label="Type" defaultValue="Block">{['Block', 'Chapter', 'Other'].map(k => <option key={k}>{k}</option>)}</select>
-        <input name="name" placeholder="Block, chapter or team" aria-label="Name" required />
-        <input name="role" placeholder="Role" aria-label="Role" />
-        <input name="from_date" type="date" aria-label="From" />
-        <input name="to_date" type="date" aria-label="To" />
-        <button className="btn">Add</button>
-      </form>
     </details>
   )
 }
