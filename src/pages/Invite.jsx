@@ -75,7 +75,7 @@ export function InviteDialog({ name, email, username, password, reset, onClose }
 export function AddPersonDialog({ onClose }) {
   const d = useApp()
   const owner = d.perms.owner
-  const [f, setF] = useState({ name: '', title: '', org: 'ABN AMRO', func: 'Engineer', email: '', join_date: today(), username: '', login: owner })
+  const [f, setF] = useState({ name: '', title: '', org: 'ABN AMRO', func: 'Engineer', join_date: today(), username: '', login: owner })
   const [userTouched, setUserTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -87,13 +87,13 @@ export function AddPersonDialog({ onClose }) {
     const { data: rows, error: e1 } = await supabase.from('people').insert({ name: f.name.trim(), title: f.title.trim() || null, org: f.org, func: f.func }).select('id')
     if (e1) { setError(e1.message); setBusy(false); return }
     const pid = rows[0].id
-    const { error: e2 } = await supabase.from('person_details').insert({ person_id: pid, email: f.email || null, join_date: f.join_date || null })
+    const { error: e2 } = await supabase.from('person_details').insert({ person_id: pid, join_date: f.join_date || null })
     if (e2) setError('Person added, but details could not be saved: ' + e2.message)
     if (owner && f.login) {
       try {
         const res = await adminCall('create_login', { person_id: pid, username: f.username })
         await d.reload()
-        setInvite({ name: f.name.trim(), email: f.email, ...res })
+        setInvite({ name: f.name.trim(), ...res })
       } catch (err) {
         await d.reload()
         setError(`Person added, but the login could not be created: ${err.message}. You can try again from Users & roles.`)
@@ -112,7 +112,6 @@ export function AddPersonDialog({ onClose }) {
         <label className="f wide"><span>Title (optional — people can fill this in themselves)</span><input value={f.title} onChange={e => set('title', e.target.value)} placeholder="e.g. Senior Java Engineer" /></label>
         <label className="f"><span>Colleague of</span><select value={f.org} onChange={e => set('org', e.target.value)}>{ORGS.map(o => <option key={o}>{o}</option>)}</select></label>
         <label className="f"><span>Function</span><select value={f.func} onChange={e => set('func', e.target.value)}>{FUNCS.map(o => <option key={o}>{o}</option>)}</select></label>
-        <label className="f"><span>Email (for the invite)</span><input type="email" value={f.email} onChange={e => set('email', e.target.value)} /></label>
         <label className="f"><span>Joined the account</span><input type="date" value={f.join_date} onChange={e => set('join_date', e.target.value)} /></label>
         {owner && <>
           <label className="f check wide"><input type="checkbox" checked={f.login} onChange={e => set('login', e.target.checked)} /> <span>Create a login with a temporary password</span></label>

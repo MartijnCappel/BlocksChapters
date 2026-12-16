@@ -13,7 +13,7 @@ export default function Admin() {
 
   async function reset(p) {
     setBusy(p.id)
-    try { const res = await adminCall('reset_password', { person_id: p.id }); setInvite({ name: p.name, email: d.details[p.id]?.email, ...res, reset: true }) } catch (e) { d.say(e.message) }
+    try { const res = await adminCall('reset_password', { person_id: p.id }); setInvite({ name: p.name, ...res, reset: true }) } catch (e) { d.say(e.message) }
     setBusy('')
   }
   const toggleRole = (p, r, on) => d.run(supabase.from('people').update({ app_roles: on ? [...p.app_roles, r] : p.app_roles.filter(x => x !== r) }).eq('id', p.id).select('id'), null, { expectRows: true })
