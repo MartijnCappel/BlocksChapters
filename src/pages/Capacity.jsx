@@ -11,7 +11,7 @@ const qLabel = s => { const x = new Date(s + 'T00:00:00'); return `${x.getFullYe
 // or the people and blocks a product owner, chapter lead or manager is responsible for (from their details).
 export default function Capacity({ scope }) {
   const d = useApp()
-  const whole = !scope || (scope.full && d.perms.vdr)
+  const whole = !scope || (scope.full && d.perms.vdr && !scope.filtered)
   const [srv, setSrv] = useState({ hc: [], flow: [], upcoming: [] })
   const now = new Date()
   const from = ymd(new Date(now.getFullYear(), now.getMonth() - 15, 1)), to = ymd(new Date(now.getFullYear(), now.getMonth() + 6, 1))

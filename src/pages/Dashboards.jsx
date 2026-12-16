@@ -37,12 +37,33 @@ export const canSeeDashboards = d => {
 
 export default function Dashboards({ sub = 'capacity' }) {
   const d = useApp()
-  const scope = dashboardScope(d)
+  const base = dashboardScope(d)
   const tab = SUBTABS.some(([k]) => k === sub) ? sub : 'capacity'
+  // Team filter: none selected = all your teams; one or more = only those
+  const key = 'bc-dash-teams-' + d.me.id
+  const [picked, setPicked] = useState(() => { try { return JSON.parse(localStorage.getItem(key) || '[]') } catch { return [] } })
+  const valid = picked.filter(id => base.blocks.some(b => b.id === id))
+  const save = ids => { setPicked(ids); try { localStorage.setItem(key, JSON.stringify(ids)) } catch { /* private mode */ } }
+  const toggle = id => save(valid.includes(id) ? valid.filter(x => x !== id) : [...valid, id])
+  let scope = base
+  if (valid.length) {
+    const sel = new Set(valid)
+    const people = base.people.filter(p => d.bm.some(m => m.person_id === p.id && sel.has(m.block_id)))
+    scope = { ...base, filtered: true, blocks: base.blocks.filter(b => sel.has(b.id)), people, peopleIds: new Set(people.map(p => p.id)) }
+  }
+  const teams = [...base.blocks].sort((x, y) => x.position - y.position || x.name.localeCompare(y.name))
   return (<>
     <section className="band dash-head">
       <h1>Dashboards</h1>
-      <p className="note">{scope.reasons.length ? <>Showing {scope.reasons.join(' · ')}: {scope.blocks.length} {scope.blocks.length === 1 ? 'block' : 'blocks'}, {scope.people.length} people.</> : 'You aren’t responsible for any blocks or people yet, so there is nothing to show.'}</p>
+      <p className="note">{base.reasons.length ? <>Showing {base.reasons.join(' · ')}: {scope.blocks.length} {scope.blocks.length === 1 ? 'block' : 'blocks'}, {scope.people.length} people{valid.length ? ' in the selected teams' : ''}.</> : 'You aren’t responsible for any blocks or people yet, so there is nothing to show.'}</p>
+      {teams.length > 1 && (
+        <div className="teamfilter" role="group" aria-label="Filter on teams">
+          <span className="note">Teams:</span>
+          <button type="button" className="chip" aria-pressed={!valid.length} onClick={() => save([])}>All {teams.length}</button>
+          {teams.map(b => <button type="button" key={b.id} className="chip" aria-pressed={valid.includes(b.id)} onClick={() => toggle(b.id)}>{b.name}</button>)}
+          {valid.length > 0 && <button type="button" className="link" onClick={() => save([])}>Clear ({valid.length} selected)</button>}
+        </div>
+      )}
       <nav className="subtabs" aria-label="Dashboards">
         {SUBTABS.map(([k, l]) => <a key={k} href={link('dashboards/' + k)} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}
       </nav>

@@ -464,3 +464,11 @@ h4.subh { margin: 14px 0 6px; font-size: 14px }
 .oslog { margin-top: 12px }
 .oslog > summary { cursor: pointer; color: var(--brand-dk); font-weight: 600 }
 .loglist { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; font-size: 14px }
+
+/* Dashboards: filter on one or more teams */
+.teamfilter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px }
+.teamfilter .chip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: 600 13px Inter, sans-serif; cursor: pointer; min-height: 32px }
+.teamfilter .chip:hover { border-color: var(--brand) }
+.teamfilter .chip[aria-pressed=true] { background: var(--brand-dk); border-color: var(--brand-dk); color: #fff }
+.teamfilter .chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px }
+.teamfilter .link { all: unset; cursor: pointer; color: var(--brand-dk); font-size: 13px; text-decoration: underline; margin-left: 4px }
