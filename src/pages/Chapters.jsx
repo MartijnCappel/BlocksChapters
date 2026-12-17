@@ -35,7 +35,7 @@ export function Chapters() {
         return (
           <a key={c.id} className={'card' + (d.rel.chapter(c.id) ? ' mine' : '')} href={link('chapters/' + c.id)}>
             <MineTag reason={d.rel.chapter(c.id)} />
-            <h3>{c.name}</h3>
+            <h3>{c.name} <OrgTag org={c.org} /></h3>
             {c.expertise && <p className="sub">{c.expertise}</p>}
             <dl className="kv">
               <dt>Chapter lead</dt><dd>{lead?.name || '—'}</dd>
@@ -73,11 +73,12 @@ export function ChapterPage({ id }) {
     <section className="band page">
       <a className="back" href="#/chapters">← All chapters</a>
       <MineTag reason={d.rel.chapter(c.id)} />
-      <h1>{c.name}</h1>
-      <p className="note">Chapter · last updated {fmt(c.updated_at)}</p>
+      <h1>{c.name} <OrgTag org={c.org} /></h1>
+      <p className="note">{c.org ? c.org + ' chapter' : 'Chapter'} · last updated {fmt(c.updated_at)}</p>
       <section className="sec"><h3>About</h3>
         <div className="form2">
           <Field label="Name" value={c.name} disabled={!ed} onSave={v => v && save({ name: v })} />
+          <Field label="ABN AMRO or TCS chapter" value={c.org} disabled={!ed} options={['ABN AMRO', 'TCS']} onSave={v => save({ org: v || null })} />
           <Field label="Chapter lead" value={c.lead_id} disabled={!ed}
             options={d.people.filter(p => p.active).sort(byRelevance(d.rel, 'person')).map(p => [p.id, `${p.name} · ${p.org}`])} onSave={v => save({ lead_id: v })} />
           <Field label="Expertise the chapter works on" type="area" value={c.expertise} disabled={!ed} onSave={v => save({ expertise: v })} />

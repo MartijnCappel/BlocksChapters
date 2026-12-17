@@ -1046,3 +1046,6 @@ begin
 end $$;
 revoke execute on function public.archive_ended_memberships() from public, anon;
 grant execute on function public.archive_ended_memberships() to authenticated;
+
+-- Chapters belong to ABN AMRO or TCS
+alter table public.chapters add column if not exists org text check (org in ('ABN AMRO','TCS'));
