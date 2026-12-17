@@ -485,3 +485,8 @@ form.add label.file { display: inline-flex; align-items: center; gap: 6px; font-
 form.add label.file input { width: auto }
 .filterband { padding-top: 14px; padding-bottom: 0 }
 .filterband .teamfilter { margin-top: 0 }
+
+/* Chapter cards: ABN AMRO / TCS in the top-right corner */
+.card { position: relative }
+.card-org { position: absolute; top: 14px; right: 14px }
+.card:has(.card-org) h3, .card:has(.card-org) .mine-tag { padding-right: 84px }

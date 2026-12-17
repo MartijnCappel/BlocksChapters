@@ -34,8 +34,9 @@ export function Chapters() {
         const g = cg.filter(x => x.rag !== 'Black')
         return (
           <a key={c.id} className={'card' + (d.rel.chapter(c.id) ? ' mine' : '')} href={link('chapters/' + c.id)}>
+            {c.org && <span className="card-org"><OrgTag org={c.org} /></span>}
             <MineTag reason={d.rel.chapter(c.id)} />
-            <h3>{c.name} <OrgTag org={c.org} /></h3>
+            <h3>{c.name}</h3>
             {c.expertise && <p className="sub">{c.expertise}</p>}
             <dl className="kv">
               <dt>Chapter lead</dt><dd>{lead?.name || '—'}</dd>
