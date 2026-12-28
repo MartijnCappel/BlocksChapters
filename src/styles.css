@@ -498,3 +498,27 @@ form.add label.file input { width: auto }
 .ptabs button.on { color: var(--brand-dk); border-bottom-color: var(--y, #f3c000) }
 .ptabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 6px }
 .ptabs .n { font-size: 12px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-dk); border-radius: 999px; padding: 1px 7px }
+
+/* Knowledge tab */
+.kbar { margin: 10px 0 }
+.kbar .seg { width: auto; flex-wrap: wrap }
+.kbar .seg button { padding: 0 12px; min-width: 0 }
+.klist { display: grid; gap: 4px }
+.krow { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0 }
+.krow.dev { border-color: var(--y, #f3c000); background: color-mix(in srgb, #f3c000 7%, transparent) }
+.ktitle { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.ktags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 }
+.kdesc, .kwish { margin: 6px 0; white-space: pre-wrap }
+.klevel { display: grid; justify-items: end; gap: 4px; min-width: 110px }
+.kdots { display: inline-flex; gap: 4px }
+.kdots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--brand); display: inline-block }
+.kdots i.on { background: var(--brand) }
+.kact { display: flex; gap: 6px; align-items: center }
+.kform { border: 1px solid var(--brand); border-radius: 12px; padding: 14px; margin: 10px 0; display: grid; gap: 12px; background: color-mix(in srgb, var(--brand) 4%, transparent) }
+.kform textarea { width: 100%; box-sizing: border-box }
+.ktagpick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.ktagpick .chip, .devbox .chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 5px 11px; font: 600 13px Inter, sans-serif; cursor: pointer }
+.ktagpick .chip[aria-pressed=true] { background: var(--brand-dk); border-color: var(--brand-dk); color: #fff }
+.devbox { border-left: 4px solid var(--y, #f3c000); background: color-mix(in srgb, #f3c000 8%, transparent); padding: 10px 14px; border-radius: 8px; margin: 8px 0 }
+.devbox ul { margin: 6px 0 0; padding-left: 18px }
+@media (max-width: 640px) { .krow { grid-template-columns: 1fr } .klevel { justify-items: start } }

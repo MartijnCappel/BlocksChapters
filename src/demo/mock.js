@@ -3,7 +3,7 @@
 // triggers, so the demo behaves like the real app. Data stays in this browser.
 import { seed } from './seed.js'
 
-const KEY = 'blocks-chapters-demo-v14'
+const KEY = 'blocks-chapters-demo-v15'
 const today = () => new Date().toISOString().slice(0, 10)
 const now = () => new Date().toISOString()
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -66,6 +66,7 @@ const P = {
   mood_log: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id), update: () => false, del: r => canSee(r.person_id) && (r.author_id === myId() || isOwner()) },
   performance_log: { read: r => canManage(r.person_id), insert: r => canManage(r.person_id), update: () => false, del: r => canManage(r.person_id) && (r.author_id === myId() || isOwner()) },
   appraisals: { read: r => canManage(r.person_id) || (r.person_id === myId() && (r.shared || r.self_added)), insert: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added), update: r => canManage(r.person_id), del: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added) },
+  knowledge: { read: r => canSee(r.person_id), insert: r => r.person_id === myId() || isOwner(), update: r => r.person_id === myId() || isOwner(), del: r => r.person_id === myId() || isOwner() },
   onsite_visits: { read: r => canSee(r.person_id), insert: r => manageOnsite(r.person_id), update: r => manageOnsite(r.person_id), del: () => isOwner() },
   onsite_log: { read: r => canSee(r.person_id), insert: () => false, update: () => false, del: () => false },
   external_feedback: { read: r => r.person_id === myId() || canManage(r.person_id), insert: r => r.person_id === myId() || canManage(r.person_id), update: () => false, del: r => r.created_by === myId() || isOwner() },
@@ -83,7 +84,7 @@ const P = {
 }
 const KEYS = {
   people: ['id'], person_details: ['person_id'], person_assessment: ['person_id'], person_history: ['id'], mood_log: ['id'], performance_log: ['id'],
-  appraisals: ['id'], peer_ratings: ['id'], external_feedback: ['id'], onsite_visits: ['id'], onsite_log: ['id'], blocks: ['id'], chapters: ['id'],
+  appraisals: ['id'], peer_ratings: ['id'], external_feedback: ['id'], knowledge: ['id'], onsite_visits: ['id'], onsite_log: ['id'], blocks: ['id'], chapters: ['id'],
   it_items: ['id'], it_item_blocks: ['item_id', 'block_id'], it_item_log: ['id'], chapter_goals: ['id'], chapter_goal_log: ['id'], it_item_assignees: ['item_id', 'block_id', 'person_id'],
   block_members: ['block_id', 'person_id', 'role'], chapter_members: ['chapter_id', 'person_id'],
 }
@@ -95,6 +96,7 @@ const DEFAULTS = {
   mood_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
   performance_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
   appraisals: () => ({ id: uuid(), appraisal_date: today(), period: null, rating: null, summary: null, shared: false, self_added: false, channel: null, attachment: null, author_id: null, created_at: now() }),
+  knowledge: () => ({ id: uuid(), category: 'Technical', tags: [], title: '', subtitle: null, level: 0, description: null, develop: false, development_wish: null, created_at: now(), updated_at: now() }),
   onsite_visits: () => ({ id: uuid(), destination: 'NL', start_date: today(), end_date: null, status: 'Proposed', note: null, created_by: null, created_at: now(), updated_at: now() }),
   onsite_log: () => ({ id: uuid(), visit_id: null, status: null, destination: null, start_date: null, end_date: null, note: null, author_id: null, created_at: now() }),
   external_feedback: () => ({ id: uuid(), from_name: null, channel: null, received_on: today(), score: null, comment: null, attachment: null, created_by: null, created_at: now() }),
@@ -150,6 +152,7 @@ function beforeWrite(t, row, old) {
   if (t === 'person_details' && uid() && !isOwner() && row.person_id === myId()) row.end_date = old ? old.end_date : null
   if (t === 'appraisals') row.author_id = old ? old.author_id : (myId() || row.author_id)
   if (t === 'external_feedback' && !old) row.created_by = myId() || row.created_by
+  if (t === 'knowledge' && old) row.updated_at = now()
   if (t === 'onsite_visits') { if (old) { row.person_id = old.person_id; row.updated_at = now() } else row.created_by = myId() || row.created_by }
   if ((t === 'mood_log' || t === 'performance_log') && !old) row.author_id = myId() || row.author_id
   if (t === 'chapters' && old && row.lead_id !== old.lead_id) {
@@ -233,7 +236,7 @@ function cascadeDelete(t, row) {
     db.chapter_members = db.chapter_members.filter(m => m.chapter_id !== row.id)
   }
   if (t === 'people') {
-    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'external_feedback', 'onsite_visits', 'onsite_log', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
+    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'external_feedback', 'knowledge', 'onsite_visits', 'onsite_log', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
     db.peer_ratings = db.peer_ratings.filter(r => r.person_id !== row.id && r.rater_id !== row.id)
     db.it_item_assignees = db.it_item_assignees.filter(r => r.person_id !== row.id)
     db.chapters.forEach(c => { if (c.lead_id === row.id) c.lead_id = null })
@@ -334,6 +337,15 @@ class Query {
 const quarterStart = d => { const x = new Date(d + 'T00:00:00'); return new Date(x.getFullYear(), Math.floor(x.getMonth() / 3) * 3, 1) }
 const qLabel = d => `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`
 const RPC = {
+  knowledge_vocab() {
+    const out = []
+    for (const k of db.knowledge) {
+      k.tags.forEach(t => out.push({ kind: 'tag', title: null, value: t }))
+      out.push({ kind: 'title', title: k.category, value: k.title })
+      if (k.subtitle) out.push({ kind: 'subtitle', title: k.title, value: k.subtitle })
+    }
+    return out
+  },
   archive_ended_memberships() {
     const t = today(); let n = 0
     for (const tt of ['block_members', 'chapter_members']) {

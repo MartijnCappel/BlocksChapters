@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import Knowledge from './Knowledge.jsx'
 import { supabase, ORGS, FUNCS, MOOD, PERF, APP_ROLES, BLOCK_ROLES, fmt, tenure, today } from '../lib.js'
 import { useApp, OrgTag, Pill, Field, Scale, Empty, MineTag, link, BlockLink } from '../ui.jsx'
 import { adminCall, InviteDialog, suggestUsername } from './Invite.jsx'
@@ -9,10 +10,10 @@ const FEEDBACK = ['Concern', 'Needs work', 'Solid', 'Strong', 'Excellent']
 
 // Data only some people may read; row-level security returns nothing to others
 function usePrivate(pid, enabled, self) {
-  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [], received: [], external: [], onsite: [], onsiteLog: [] })
+  const [s, setS] = useState({ history: [], moods: [], perfs: [], assessment: null, appraisals: [], ratings: [], received: [], external: [], onsite: [], onsiteLog: [], knowledge: [] })
   const load = useCallback(async () => {
     if (!enabled) return
-    const [h, m, pl, a, ap, r, rc, x, os, ol] = await Promise.all([
+    const [h, m, pl, a, ap, r, rc, x, os, ol, kn] = await Promise.all([
       supabase.from('person_history').select('*').eq('person_id', pid).order('to_date', { ascending: false, nullsFirst: true }),
       supabase.from('mood_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
       supabase.from('performance_log').select('*').eq('person_id', pid).order('logged_on').order('created_at'),
@@ -24,8 +25,9 @@ function usePrivate(pid, enabled, self) {
       supabase.from('external_feedback').select('*').eq('person_id', pid).order('received_on', { ascending: false }),
       supabase.from('onsite_visits').select('*').eq('person_id', pid).order('start_date', { ascending: false }),
       supabase.from('onsite_log').select('*').eq('person_id', pid).order('created_at', { ascending: false }),
+      supabase.from('knowledge').select('*').eq('person_id', pid).order('title'),
     ])
-    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [], received: rc.data || [], external: x.data || [], onsite: os.data || [], onsiteLog: ol.data || [] })
+    setS({ history: h.data || [], moods: m.data || [], perfs: pl.data || [], assessment: a.data, appraisals: ap.data || [], ratings: r.data || [], received: rc.data || [], external: x.data || [], onsite: os.data || [], onsiteLog: ol.data || [], knowledge: kn.data || [] })
   }, [pid, enabled, self])
   useEffect(() => { load() }, [load])
   return [s, load]
@@ -99,6 +101,7 @@ export default function PersonPage({ id, mine }) {
     ['about', 'About'],
     ['teams', 'Blocks & chapters', myBlocks.length + myChapters.length + d.chapters.filter(c => c.lead_id === p.id).length],
     hasWork && ['work', 'Work items', openWork],
+    see && ['knowledge', 'Knowledge', priv.knowledge.length],
     see && ['mood', 'Mood & aspirations'],
     see && p.org === 'TCS' && ['onsite', 'Onsite', priv.onsite.filter(v => !['Ended', 'Cancelled'].includes(v.status)).length],
     (manage || self) && ['perf', manage ? 'Performance & appraisals' : 'Appraisals', priv.appraisals.length],
@@ -162,6 +165,8 @@ export default function PersonPage({ id, mine }) {
         {p.active && <JoinForms p={p} />}
         {see && <History p={p} items={priv.history} reload={reloadPriv} />}
       </section>}
+
+      {see && tab === 'knowledge' && <Knowledge p={p} items={priv.knowledge} reload={reloadPriv} editable={self || P.owner} />}
 
       {see && tab === 'mood' && <>
         <section className="sec"><h3>Mood</h3>
