@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, MOOD, PERF, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
-import { useApp, OrgTag, Pill, Empty, BlockLink, link, Tabs, matchPerson } from '../ui.jsx'
+import { useApp, OrgTag, Pill, Empty, BlockLink, link, Tabs, matchPerson, FigButton } from '../ui.jsx'
 import Capacity from './Capacity.jsx'
 import { ItemDialog, DueOrNote } from './ITPlan.jsx'
 
@@ -89,23 +89,30 @@ function Team({ scope, filter }) {
   const t = today()
   const leaving = list.filter(p => det(p).end_date && det(p).end_date >= t && det(p).end_date <= inDays(91))
   const noLogin = list.filter(p => !p.user_id)
+  // click a number to see only those people in the table below
+  const [focus, setFocus] = useState(null)
+  const sets = { low, leaving, noLogin, mood: list.filter(p => det(p).mood) }
+  const titles = { low: 'Low or strained mood', leaving: 'Leaving within 3 months', noLogin: 'Without a login', mood: 'People with a mood score' }
+  const shownList = focus ? sets[focus] : list
+  const F = (k, children, big) => <FigButton big={big} on={focus === k} onClick={() => setFocus(f => (f === k ? null : k))}>{children}</FigButton>
   return (<>
     <section className="band hero">
       <div className="figs">
-        <div><div className="big">{list.length}</div><span>people</span></div>
-        <div className="fig"><b>{moods.length ? (moods.reduce((a, b) => a + b, 0) / moods.length).toFixed(1) : '—'}</b><span>average mood (1–5)</span></div>
-        <div className="fig"><b>{low.length}</b><span>low or strained mood</span></div>
-        <div className="fig"><b>{leaving.length}</b><span>leaving within 3 months</span></div>
-        <div className="fig"><b>{noLogin.length}</b><span>without a login</span></div>
+        {F(null, <><div className="big">{list.length}</div><span>people</span></>, true)}
+        {F('mood', <><b>{moods.length ? (moods.reduce((a, b) => a + b, 0) / moods.length).toFixed(1) : '—'}</b><span>average mood (1–5)</span></>)}
+        {F('low', <><b>{low.length}</b><span>low or strained mood</span></>)}
+        {F('leaving', <><b>{leaving.length}</b><span>leaving within 3 months</span></>)}
+        {F('noLogin', <><b>{noLogin.length}</b><span>without a login</span></>)}
       </div>
     </section>
     {filter}
     <section className="band">
       <div className="bar"><input className="grow" type="search" placeholder="Search name, title, block or chapter" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
-      {list.length ? (
+      {focus && <div className="drill-h focus"><b>{titles[focus]} · {shownList.length}</b><button type="button" className="link" onClick={() => setFocus(null)}>Show everyone</button></div>}
+      {shownList.length ? (
         <div className="scroll"><table className="stack">
           <thead><tr><th>Name</th><th>Organisation</th><th>Blocks</th><th>Chapters</th><th className="num">At account</th><th>Mood</th><th>Leaves</th></tr></thead>
-          <tbody>{list.map(p => {
+          <tbody>{shownList.map(p => {
             const x = det(p)
             return (
               <tr key={p.id} className={'click' + (d.rel.person(p.id) ? ' mine' : '')} tabIndex={0} onClick={() => { location.hash = '#/people/' + p.id }} onKeyDown={e => e.key === 'Enter' && (location.hash = '#/people/' + p.id)}>
@@ -145,14 +152,20 @@ function Work({ scope, filter }) {
     return { b, total: rows.filter(x => x.b.id === b.id).length, over: r.filter(x => over.includes(x)).length, near: r.filter(x => near.includes(x)).length, red: r.filter(x => x.a.rag === 'Red').length, amber: r.filter(x => x.a.rag === 'Amber').length, unrated: r.filter(x => !x.a.rag).length, done: rows.filter(x => x.b.id === b.id && done(x)).length }
   })
   const plan = p => p === 'it' ? 'IT Plan' : PLANS[p]?.title || p
+  // click a number to list exactly those items below
+  const [focus, setFocus] = useState(null)
+  const sets = { open: open_, over, near, red, unrated }
+  const titles = { open: 'All open items', over: 'Overdue', near: 'Due within 3 months', red: 'Rated red', unrated: 'Not rated yet' }
+  const listed = focus ? [...sets[focus]].sort((x, y) => (x.i.due_date || '9').localeCompare(y.i.due_date || '9')) : attention
+  const F = (k, children, big) => <FigButton big={big} on={focus === k} onClick={() => { setFocus(f => (f === k ? null : k)); setTimeout(() => document.getElementById('work-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }}>{children}</FigButton>
   return (<>
     <section className="band hero">
       <div className="figs">
-        <div><div className="big">{open_.length}</div><span>open items in your blocks</span></div>
-        <div className="fig"><b>{over.length}</b><span>overdue</span></div>
-        <div className="fig"><b>{near.length}</b><span>due within 3 months</span></div>
-        <div className="fig"><b>{red.length}</b><span>rated red</span></div>
-        <div className="fig"><b>{unrated.length}</b><span>not rated yet</span></div>
+        {F('open', <><div className="big">{open_.length}</div><span>open items in your blocks</span></>, true)}
+        {F('over', <><b>{over.length}</b><span>overdue</span></>)}
+        {F('near', <><b>{near.length}</b><span>due within 3 months</span></>)}
+        {F('red', <><b>{red.length}</b><span>rated red</span></>)}
+        {F('unrated', <><b>{unrated.length}</b><span>not rated yet</span></>)}
       </div>
     </section>
     {filter}
@@ -176,12 +189,13 @@ function Work({ scope, filter }) {
         </table></div>
       ) : <Empty title="No blocks">You aren’t responsible for any blocks yet.</Empty>}
 
-      <h2 className="mt">Needs attention</h2>
-      <p className="note">Overdue, rated red, or due within 3 months — and not finished.</p>
-      {attention.length ? (
+      <h2 className="mt" id="work-list">{focus ? titles[focus] : 'Needs attention'} <span className="n">{listed.length}</span>
+        {focus && <button type="button" className="link small" onClick={() => setFocus(null)}>Back to needs attention</button>}</h2>
+      <p className="note">{focus ? 'Click another number above to switch, or click it again to go back.' : 'Overdue, rated red, or due within 3 months — and not finished. Click a number above to list just those.'}</p>
+      {listed.length ? (
         <div className="scroll"><table className="stack">
           <thead><tr><th>Due</th><th>Item</th><th>Plan</th><th>Block</th><th>Rating</th></tr></thead>
-          <tbody>{attention.map(({ a, i, b }) => (
+          <tbody>{listed.map(({ a, i, b }) => (
             <tr key={i.id + b.id} className="click" tabIndex={0} onClick={() => setOpen({ i, b })} onKeyDown={e => e.key === 'Enter' && setOpen({ i, b })}>
               <td data-l="Due" className="nowrap"><DueOrNote i={i} done={false} /></td>
               <td data-l="Item"><b>{i.title}</b>{i.theme && <div className="note">{i.theme}</div>}</td>
@@ -203,6 +217,7 @@ const KCATS = ['Technical', 'Functional', 'Soft Skills', 'Other']
 function KnowledgeDash({ scope, filter }) {
   const d = useApp()
   const [rows, setRows] = useState(null)
+  const [focus, setFocus] = useState(null)
   const [cat, setCat] = useState('')
   const [tag, setTag] = useState('')
   const [q, setQ] = useState('')
@@ -230,15 +245,18 @@ function KnowledgeDash({ scope, filter }) {
   const devs = list.filter(k => k.develop).sort((a, b) => pname(a.person_id).localeCompare(pname(b.person_id)))
   const withK = new Set(rows.map(k => k.person_id)).size
   const experts = list.filter(k => k.level >= 3).length
-  const single = T.filter(t => t.people.filter(k => k.level >= 3).length === 1).length
+  const singleT = T.filter(t => t.people.filter(k => k.level >= 3).length === 1)
+  const single = singleT.length
+  const shownT = focus === 'single' ? singleT : focus === 'experts' ? T.filter(t => t.people.some(k => k.level >= 3)) : focus === 'dev' ? T.filter(t => t.people.some(k => k.develop)) : T
+  const F = (k, children, big) => <FigButton big={big} on={focus === k} onClick={() => setFocus(f => (f === k ? null : k))}>{children}</FigButton>
   return (<>
     <section className="band hero">
       <div className="figs">
-        <div><div className="big">{T.length}</div><span>topics</span></div>
+        {F(null, <><div className="big">{T.length}</div><span>topics</span></>, true)}
         <div className="fig"><b>{withK} / {ids.length}</b><span>people filled in knowledge</span></div>
-        <div className="fig"><b>{experts}</b><span>at level 3–4</span></div>
-        <div className="fig"><b>{single}</b><span>topics with one expert only</span></div>
-        <div className="fig"><b>{devs.length}</b><span>development points</span></div>
+        {F('experts', <><b>{experts}</b><span>at level 3–4</span></>)}
+        {F('single', <><b>{single}</b><span>topics with one expert only</span></>)}
+        {F('dev', <><b>{devs.length}</b><span>development points</span></>)}
       </div>
     </section>
     {filter}
@@ -249,11 +267,12 @@ function KnowledgeDash({ scope, filter }) {
         <select aria-label="Minimum level" value={min} onChange={e => setMin(Number(e.target.value))}>{KLEVELS.map((l, i) => <option key={i} value={i}>{i ? `Level ${i}+ (${l})` : 'Any level'}</option>)}</select>
         <input className="grow" type="search" placeholder="Search topic or tag, e.g. Kafka" aria-label="Search knowledge" value={q} onChange={e => setQ(e.target.value)} />
       </div>
-      <h2>Who knows what</h2>
-      {T.length ? (
+      <h2>Who knows what {focus && <span className="n">{shownT.length}</span>}</h2>
+      {focus && <div className="drill-h focus"><b>{{ experts: 'Topics with someone at level 3–4', single: 'Topics with only one expert (level 3–4)', dev: 'Topics someone wants to develop' }[focus]}</b><button type="button" className="link" onClick={() => setFocus(null)}>Show all topics</button></div>}
+      {shownT.length ? (
         <div className="scroll"><table className="stack">
           <thead><tr><th>Topic</th><th>Category</th><th>Tags</th><th className="num">People</th><th>Levels 0–4</th><th>People and level</th></tr></thead>
-          <tbody>{T.map(t => (
+          <tbody>{shownT.map(t => (
             <tr key={t.key}>
               <td data-l="Topic"><b>{t.key}</b></td>
               <td data-l="Category">{t.category}</td>
@@ -294,6 +313,7 @@ function PerformanceDash({ scope, filter }) {
   const [scores, setScores] = useState(null)    // person id -> performance
   const [drag, setDrag] = useState(null)
   const [over, setOver] = useState(null)
+  const [only, setOnly] = useState(null)   // show just one score row after clicking its number
   const [q, setQ] = useState('')
   const people = scope.people.filter(p => p.active)
   const ids = people.map(p => p.id)
@@ -336,7 +356,7 @@ function PerformanceDash({ scope, filter }) {
       <div className="figs">
         <div><div className="big">{rated} / {people.length}</div><span>people with a performance score</span></div>
         <div className="fig"><b>{avg}</b><span>average (1–5)</span></div>
-        {[5, 4, 3, 2, 1].map(v => <div className="fig" key={v}><b>{people.filter(p => scores[p.id] === v).length}</b><span>{v} · {PERF[v - 1]}</span></div>)}
+        {[5, 4, 3, 2, 1].map(v => <FigButton key={v} on={only === v} onClick={() => setOnly(o => (o === v ? null : v))}><b>{people.filter(p => scores[p.id] === v).length}</b><span>{v} · {PERF[v - 1]}</span></FigButton>)}
       </div>
     </section>
     {filter}
@@ -345,7 +365,8 @@ function PerformanceDash({ scope, filter }) {
       <p className="note">Drag someone to another row to log their new performance score (with the keyboard: focus a name and press ↑ or ↓). Every change is added to their performance history.</p>
       {people.length ? (
         <div className="pboard">
-          {[5, 4, 3, 2, 1, 0].map(v => {
+          {only && <div className="drill-h focus"><b>Only score {only} · {PERF[only - 1]}</b><button type="button" className="link" onClick={() => setOnly(null)}>Show all rows</button></div>}
+          {[5, 4, 3, 2, 1, 0].filter(v => !only || v === only).map(v => {
             const list = lane(v)
             return (
               <div key={v} className={'plane pl' + v + (over === v ? ' over' : '')}

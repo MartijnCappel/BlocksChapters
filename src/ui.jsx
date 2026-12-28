@@ -207,3 +207,8 @@ export function matchPerson(d, p, q) {
   const hay = [p.name, p.func, p.title, p.org, ...blocks, ...chapters].filter(Boolean).join(' ').toLowerCase()
   return words.every(w => hay.includes(w))
 }
+
+// A summary number on a dashboard that can be clicked to show the data behind it
+export function FigButton({ on, onClick, big, children }) {
+  return <button type="button" className={(big ? 'figbig' : 'fig') + ' figbtn'} aria-pressed={!!on} onClick={onClick}>{children}</button>
+}
