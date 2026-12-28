@@ -166,7 +166,7 @@ export default function PersonPage({ id, mine }) {
         {see && <History p={p} items={priv.history} reload={reloadPriv} />}
       </section>}
 
-      {see && tab === 'knowledge' && <Knowledge p={p} items={priv.knowledge} reload={reloadPriv} editable={self || P.owner} />}
+      {see && tab === 'knowledge' && <Knowledge p={p} items={priv.knowledge} reload={reloadPriv} editable={self || P.owner} canLevel={d.chapters.some(c => c.lead_id === d.me.id && d.cm.some(m => m.chapter_id === c.id && m.person_id === p.id))} />}
 
       {see && tab === 'mood' && <>
         <section className="sec"><h3>Mood</h3>

@@ -1,12 +1,12 @@
-import { useState } from 'react'
-import { MOOD, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
+import { useEffect, useState } from 'react'
+import { supabase, MOOD, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
 import { useApp, OrgTag, Pill, Empty, BlockLink, link } from '../ui.jsx'
 import Capacity from './Capacity.jsx'
 import { ItemDialog, DueOrNote } from './ITPlan.jsx'
 
 // Dashboards for managers, product owners and chapter leads.
 // Each shows only the blocks and people the viewer is responsible for.
-const SUBTABS = [['capacity', 'Capacity'], ['team', 'Team'], ['work', 'Work items']]
+const SUBTABS = [['capacity', 'Capacity'], ['team', 'Team'], ['work', 'Work items'], ['knowledge', 'Knowledge']]
 const inDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
 
 export function dashboardScope(d) {
@@ -73,6 +73,7 @@ export default function Dashboards({ sub = 'capacity' }) {
     {tab === 'capacity' && <Capacity scope={scope} filter={filter} />}
     {tab === 'team' && <Team scope={scope} filter={filter} />}
     {tab === 'work' && <Work scope={scope} filter={filter} />}
+    {tab === 'knowledge' && <KnowledgeDash scope={scope} filter={filter} />}
   </>)
 }
 
@@ -194,5 +195,95 @@ function Work({ scope, filter }) {
       ) : <p className="empty">Nothing needs attention right now.</p>}
     </section>
     {open && <ItemDialog item={open.i} blockId={open.b.id} onClose={() => setOpen(null)} />}
+  </>)
+}
+
+// Knowledge of the people you're responsible for: who knows what, at which level, and who wants to grow where
+const KLEVELS = ['None', 'Basic', 'Working', 'Advanced', 'Expert']
+const KCATS = ['Technical', 'Functional', 'Soft Skills', 'Other']
+function KnowledgeDash({ scope, filter }) {
+  const d = useApp()
+  const [rows, setRows] = useState(null)
+  const [cat, setCat] = useState('')
+  const [tag, setTag] = useState('')
+  const [q, setQ] = useState('')
+  const [min, setMin] = useState(0)
+  const ids = scope.people.filter(p => p.active).map(p => p.id)
+  const idKey = ids.join(',')
+  useEffect(() => {
+    if (!ids.length) { setRows([]); return }
+    supabase.from('knowledge').select('*').in('person_id', ids).then(r => setRows(r.data || []))
+  }, [idKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!rows) return <section className="band"><p className="note">Loading knowledge…</p></section>
+  const pname = id => d.people.find(p => p.id === id)?.name || '—'
+  const tags = [...new Set(rows.flatMap(k => k.tags))].sort()
+  const match = k => (!cat || k.category === cat) && (!tag || k.tags.includes(tag)) && k.level >= min
+    && (!q || (k.title + ' ' + (k.subtitle || '') + ' ' + k.tags.join(' ')).toLowerCase().includes(q.toLowerCase()))
+  const list = rows.filter(match)
+  // one line per topic (title · subtitle), with the people and their level
+  const topics = {}
+  for (const k of list) {
+    const key = k.title + (k.subtitle ? ' · ' + k.subtitle : '')
+    ;(topics[key] ||= { key, category: k.category, tags: new Set(), people: [] }).people.push(k)
+    k.tags.forEach(t => topics[key].tags.add(t))
+  }
+  const T = Object.values(topics).sort((a, b) => b.people.length - a.people.length || a.key.localeCompare(b.key))
+  const devs = list.filter(k => k.develop).sort((a, b) => pname(a.person_id).localeCompare(pname(b.person_id)))
+  const withK = new Set(rows.map(k => k.person_id)).size
+  const experts = list.filter(k => k.level >= 3).length
+  const single = T.filter(t => t.people.filter(k => k.level >= 3).length === 1).length
+  return (<>
+    <section className="band hero">
+      <div className="figs">
+        <div><div className="big">{T.length}</div><span>topics</span></div>
+        <div className="fig"><b>{withK} / {ids.length}</b><span>people filled in knowledge</span></div>
+        <div className="fig"><b>{experts}</b><span>at level 3–4</span></div>
+        <div className="fig"><b>{single}</b><span>topics with one expert only</span></div>
+        <div className="fig"><b>{devs.length}</b><span>development points</span></div>
+      </div>
+    </section>
+    {filter}
+    <section className="band">
+      <div className="bar kfilters">
+        <select aria-label="Category" value={cat} onChange={e => setCat(e.target.value)}><option value="">All categories</option>{KCATS.map(c => <option key={c}>{c}</option>)}</select>
+        <select aria-label="Tag" value={tag} onChange={e => setTag(e.target.value)}><option value="">All tags</option>{tags.map(t => <option key={t}>{t}</option>)}</select>
+        <select aria-label="Minimum level" value={min} onChange={e => setMin(Number(e.target.value))}>{KLEVELS.map((l, i) => <option key={i} value={i}>{i ? `Level ${i}+ (${l})` : 'Any level'}</option>)}</select>
+        <input className="grow" type="search" placeholder="Search topic or tag, e.g. Kafka" aria-label="Search knowledge" value={q} onChange={e => setQ(e.target.value)} />
+      </div>
+      <h2>Who knows what</h2>
+      {T.length ? (
+        <div className="scroll"><table className="stack">
+          <thead><tr><th>Topic</th><th>Category</th><th>Tags</th><th className="num">People</th><th>Levels 0–4</th><th>People and level</th></tr></thead>
+          <tbody>{T.map(t => (
+            <tr key={t.key}>
+              <td data-l="Topic"><b>{t.key}</b></td>
+              <td data-l="Category">{t.category}</td>
+              <td data-l="Tags">{[...t.tags].map(x => <span key={x} className="lab">{x}</span>)}</td>
+              <td data-l="People" className="num">{t.people.length}</td>
+              <td data-l="Levels"><span className="lvlbar">{[0, 1, 2, 3, 4].map(i => { const n = t.people.filter(k => k.level === i).length; return <span key={i} className={'lv l' + i + (n ? '' : ' z')} title={`Level ${i} (${KLEVELS[i]}): ${n}`}>{n || ''}</span> })}</span></td>
+              <td data-l="People and level">{t.people.sort((a, b) => b.level - a.level).map(k => (
+                <a key={k.id} className="kp" href={link('people/' + k.person_id)} title={k.description || ''}>{pname(k.person_id)} <b>{k.level}</b>{k.develop ? ' ↗' : ''}</a>
+              ))}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty title="No knowledge yet">{rows.length ? 'Nothing matches these filters.' : 'The people you’re responsible for haven’t added knowledge yet. They do that on the Knowledge tab of their profile.'}</Empty>}
+      <p className="note">↗ = development point. Click a name to open the profile.</p>
+
+      <h2 className="mt">Development points</h2>
+      {devs.length ? (
+        <div className="scroll"><table className="stack">
+          <thead><tr><th>Person</th><th>Topic</th><th className="num">Level</th><th>Wish</th></tr></thead>
+          <tbody>{devs.map(k => (
+            <tr key={k.id} className="click" tabIndex={0} onClick={() => { location.hash = '#/people/' + k.person_id }} onKeyDown={e => e.key === 'Enter' && (location.hash = '#/people/' + k.person_id)}>
+              <td data-l="Person"><b>{pname(k.person_id)}</b></td>
+              <td data-l="Topic">{k.title}{k.subtitle && ' · ' + k.subtitle} <span className="note">{k.category}</span></td>
+              <td data-l="Level" className="num">{k.level}</td>
+              <td data-l="Wish">{k.development_wish || <span className="note">No wish written yet</span>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      ) : <p className="empty">No development points{list.length !== rows.length ? ' for these filters' : ''}.</p>}
+    </section>
   </>)
 }

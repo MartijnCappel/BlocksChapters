@@ -522,3 +522,15 @@ form.add label.file input { width: auto }
 .devbox { border-left: 4px solid var(--y, #f3c000); background: color-mix(in srgb, #f3c000 8%, transparent); padding: 10px 14px; border-radius: 8px; margin: 8px 0 }
 .devbox ul { margin: 6px 0 0; padding-left: 18px }
 @media (max-width: 640px) { .krow { grid-template-columns: 1fr } .klevel { justify-items: start } }
+.klevel .seg { width: auto }
+.klevel .seg button { min-width: 34px; padding: 0 8px; min-height: 32px }
+
+/* Knowledge dashboard */
+.kfilters { flex-wrap: wrap; gap: 8px }
+.lvlbar { display: inline-flex; gap: 3px }
+.lv { width: 24px; height: 24px; border-radius: 6px; display: inline-grid; place-items: center; font: 700 12px Inter, sans-serif; color: #fff }
+.lv.z { background: color-mix(in srgb, var(--line) 60%, transparent) !important; color: transparent }
+.lv.l0 { background: #9aa5a3 } .lv.l1 { background: #7fbfb8 } .lv.l2 { background: #2fa597 } .lv.l3 { background: #06736a } .lv.l4 { background: #034f49 }
+.kp { display: inline-block; margin: 2px 8px 2px 0; text-decoration: none; color: var(--ink); white-space: nowrap }
+.kp b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--brand-dk); color: #fff; font-size: 11px; margin-left: 2px }
+.kp:hover { text-decoration: underline }

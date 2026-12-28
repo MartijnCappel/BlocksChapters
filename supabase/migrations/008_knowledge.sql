@@ -42,3 +42,26 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.knowledge_vocab() from public, anon;
 grant execute on function public.knowledge_vocab() to authenticated;
+
+-- Chapter leads may change the level of their chapter members' knowledge (and nothing else)
+create or replace function public.leads_chapter_of(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from chapters c join chapter_members m on m.chapter_id = c.id
+                 where c.lead_id = my_person_id() and m.person_id = pid)
+$$;
+grant execute on function public.leads_chapter_of(uuid) to authenticated;
+drop policy if exists knowledge_update on public.knowledge;
+create policy knowledge_update on public.knowledge for update to authenticated
+  using (person_id = my_person_id() or is_owner() or leads_chapter_of(person_id))
+  with check (person_id = my_person_id() or is_owner() or leads_chapter_of(person_id));
+create or replace function public.knowledge_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or is_owner() or old.person_id = my_person_id() then return new; end if;
+  new.person_id := old.person_id; new.category := old.category; new.tags := old.tags; new.title := old.title;
+  new.subtitle := old.subtitle; new.description := old.description; new.develop := old.develop;
+  new.development_wish := old.development_wish;
+  return new;
+end $$;
+drop trigger if exists t_knowledge_guard on public.knowledge;
+create trigger t_knowledge_guard before update on public.knowledge for each row execute function public.knowledge_guard();

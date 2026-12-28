@@ -94,15 +94,21 @@ export function StatusCount({ label, rags }) {
   )
 }
 
+const BLOCK_TABS = [['status', 'Status'], ['team', 'Team'], ['milestone', 'Milestones'], ['roadmap', 'Roadmap'], ['it', 'IT Plan']]
 export function BlockPage({ id }) {
   const d = useApp()
   const [confirm, setConfirm] = useState(false)
+  // Tabs: the chosen tab is remembered while you move between blocks
+  const [tab, setTab] = useState(() => { try { return sessionStorage.getItem('bc-block-tab') || 'status' } catch { return 'status' } })
+  const pickTab = k => { setTab(k); try { sessionStorage.setItem('bc-block-tab', k) } catch { /* private mode */ } }
   const b = d.blocks.find(x => x.id === id)
   if (!b) return <section className="band"><Empty title="Block not found">It may have been deleted. <a href="#/blocks">Back to blocks</a></Empty></section>
   const P = d.perms
   if (!P.openBlock(b.id)) return <section className="band"><Empty title={b.name}>Only the people working in this block and people with a value-domain-wide role can open it. <a href="#/blocks">Back to blocks</a></Empty></section>
   const status = P.editBlockStatus(b.id), road = P.editRoadmap(b.id), team = P.editBlockTeam(b.id)
   const t = teamOf(d, b.id)
+  // open (not finished) items of this block per plan, for the numbers on the tabs
+  const open_ = pl => d.itb.filter(a => a.block_id === b.id && a.rag !== 'Black' && d.items.some(i => i.id === a.item_id && i.plan === pl)).length
   const save = patch => d.run(supabase.from('blocks').update(patch).eq('id', b.id).select('id'), null, { expectRows: true })
 
   async function addMember(e) {
@@ -126,7 +132,14 @@ export function BlockPage({ id }) {
       <div className="ch"><Rag rag={b.rag} /><h1>{b.name}</h1></div>
       <p className="note">Block · last updated {fmt(b.updated_at)}</p>
 
-      <section className="sec"><h3>Status</h3>
+      <nav className="ptabs" role="tablist" aria-label="Block sections">
+        {BLOCK_TABS.map(([k, l]) => {
+          const n = k === 'status' ? 0 : k === 'team' ? t.length : open_(k)
+          return <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{l}{n ? <span className="n">{n}</span> : null}</button>
+        })}
+      </nav>
+
+      {tab === 'status' && <><section className="sec"><h3>Status</h3>
         <div className="form2">
           <Field label="Name" value={b.name} disabled={!status} onSave={v => v && save({ name: v })} />
           <Field label="RAG status" value={b.rag} options={['Green', 'Amber', 'Red']} disabled={!status} onSave={v => v && save({ rag: v })} />
@@ -136,8 +149,20 @@ export function BlockPage({ id }) {
           <Field label="Status note" type="area" value={b.status_note} disabled={!status} onSave={v => save({ status_note: v })} />
         </div>
       </section>
+      <section className="sec"><h3>At a glance</h3>
+        <div className="counts">
+          {['milestone', 'roadmap', 'it'].map(pl => <StatusCount key={pl} label={BLOCK_TABS.find(x => x[0] === pl)[1]} rags={d.itb.filter(a => a.block_id === b.id && d.items.some(i => i.id === a.item_id && i.plan === pl)).map(a => a.rag)} />)}
+        </div>
+      </section>
+      {P.createBlock && (
+        <section className="sec">
+          <button className="btn danger" onClick={del}>{confirm ? 'Click again to delete this block' : 'Delete block'}</button>
+          <p className="note">Members are moved to their history.</p>
+        </section>
+      )}
+      </>}
 
-      <section className="sec"><h3>Team <span className="n">{t.length}</span></h3>
+      {tab === 'team' && <section className="sec"><h3>Team <span className="n">{t.length}</span></h3>
         {BLOCK_ROLES.map(r => {
           const x = t.filter(m => m.role === r).sort((a, c) => byRelevance(d.rel, 'person')(a.p, c.p))
           return (
@@ -163,18 +188,11 @@ export function BlockPage({ id }) {
             <button className="btn">Add to block</button>
           </form>
         )}
-      </section>
+      </section>}
 
-      <BlockPlan b={b} plan="milestone" />
-      <BlockPlan b={b} plan="roadmap" />
-      <BlockPlan b={b} plan="it" />
-
-      {P.createBlock && (
-        <section className="sec">
-          <button className="btn danger" onClick={del}>{confirm ? 'Click again to delete this block' : 'Delete block'}</button>
-          <p className="note">Members are moved to their history.</p>
-        </section>
-      )}
+      {tab === 'milestone' && <BlockPlan b={b} plan="milestone" />}
+      {tab === 'roadmap' && <BlockPlan b={b} plan="roadmap" />}
+      {tab === 'it' && <BlockPlan b={b} plan="it" />}
     </section>
   )
 }

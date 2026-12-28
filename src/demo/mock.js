@@ -45,6 +45,7 @@ const canEditBlock = bid => isOwner() || hasRole('block_manager') || hasRole('ro
 const canEditBlockTeam = bid => isOwner() || hasRole('block_manager') || hasRole('capacity_manager') || isPO(bid)
 const canEditChapter = cid => isOwner() || hasRole('capacity_manager') || db.chapters.some(c => c.id === cid && c.lead_id && c.lead_id === myId())
 const managePeople = () => isOwner() || hasRole('capacity_manager')
+const leadsChapterOf = pid => db.chapters.some(c => c.lead_id === myId() && db.chapter_members.some(m => m.chapter_id === c.id && m.person_id === pid))
 const manageOnsite = pid => (isOwner() || hasRole('tcs_manager')) && db.people.find(x => x.id === pid)?.org === 'TCS'
 const vdr = () => isOwner() || hasRole('value_domain')
 const canPlanRoadmap = () => vdr() || hasRole('roadmap_manager') || hasRole('block_manager') || db.block_members.some(m => m.person_id === myId() && m.role === 'Product owner')
@@ -66,7 +67,7 @@ const P = {
   mood_log: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id), update: () => false, del: r => canSee(r.person_id) && (r.author_id === myId() || isOwner()) },
   performance_log: { read: r => canManage(r.person_id), insert: r => canManage(r.person_id), update: () => false, del: r => canManage(r.person_id) && (r.author_id === myId() || isOwner()) },
   appraisals: { read: r => canManage(r.person_id) || (r.person_id === myId() && (r.shared || r.self_added)), insert: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added), update: r => canManage(r.person_id), del: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added) },
-  knowledge: { read: r => canSee(r.person_id), insert: r => r.person_id === myId() || isOwner(), update: r => r.person_id === myId() || isOwner(), del: r => r.person_id === myId() || isOwner() },
+  knowledge: { read: r => canSee(r.person_id), insert: r => r.person_id === myId() || isOwner(), update: r => r.person_id === myId() || isOwner() || leadsChapterOf(r.person_id), del: r => r.person_id === myId() || isOwner() },
   onsite_visits: { read: r => canSee(r.person_id), insert: r => manageOnsite(r.person_id), update: r => manageOnsite(r.person_id), del: () => isOwner() },
   onsite_log: { read: r => canSee(r.person_id), insert: () => false, update: () => false, del: () => false },
   external_feedback: { read: r => r.person_id === myId() || canManage(r.person_id), insert: r => r.person_id === myId() || canManage(r.person_id), update: () => false, del: r => r.created_by === myId() || isOwner() },
@@ -152,7 +153,10 @@ function beforeWrite(t, row, old) {
   if (t === 'person_details' && uid() && !isOwner() && row.person_id === myId()) row.end_date = old ? old.end_date : null
   if (t === 'appraisals') row.author_id = old ? old.author_id : (myId() || row.author_id)
   if (t === 'external_feedback' && !old) row.created_by = myId() || row.created_by
-  if (t === 'knowledge' && old) row.updated_at = now()
+  if (t === 'knowledge' && old) {
+    row.updated_at = now()
+    if (!isOwner() && old.person_id !== myId()) { const level = row.level; Object.assign(row, old, { level, updated_at: row.updated_at }) }  // chapter lead: level only
+  }
   if (t === 'onsite_visits') { if (old) { row.person_id = old.person_id; row.updated_at = now() } else row.created_by = myId() || row.created_by }
   if ((t === 'mood_log' || t === 'performance_log') && !old) row.author_id = myId() || row.author_id
   if (t === 'chapters' && old && row.lead_id !== old.lead_id) {
@@ -257,6 +261,7 @@ class Query {
   delete() { this.op = 'delete'; return this }
   eq(k, v) { this.filters.push(r => r[k] === v); return this }
   neq(k, v) { this.filters.push(r => r[k] !== v); return this }
+  in(k, vs) { const set = new Set(vs); this.filters.push(r => set.has(r[k])); return this }
   match(o) { Object.entries(o).forEach(([k, v]) => this.eq(k, v)); return this }
   order(k, o = {}) { this.sorts.push({ k, asc: o.ascending !== false, nullsFirst: o.nullsFirst }); return this }
   limit(n) { this.max = n; return this }

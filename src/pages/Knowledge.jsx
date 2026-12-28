@@ -20,7 +20,7 @@ function useVocab(items) {
   }
 }
 
-export default function Knowledge({ p, items, reload, editable }) {
+export default function Knowledge({ p, items, reload, editable, canLevel }) {
   const d = useApp()
   const vocab = useVocab(items)
   const [editing, setEditing] = useState(null)      // id, or 'new'
@@ -38,7 +38,7 @@ export default function Knowledge({ p, items, reload, editable }) {
   return (
     <section className="sec"><h3>Knowledge</h3>
       <p className="note">{self ? 'Your' : `${first}’s`} knowledge and skills, each with a level from 0 (none) to 4 (expert).
-        {editable ? ' Mark a topic as development point to add what you would like to learn.' : ` Only ${first} (or an owner) can change it.`}</p>
+        {editable ? ' Mark a topic as development point to add what you would like to learn.' : canLevel ? ` As ${first}’s chapter lead you can set the levels; ${first} keeps the rest.` : ` Only ${first}, their chapter lead (levels) or an owner can change it.`}</p>
 
       {devs.length > 0 && (
         <div className="devbox">
@@ -77,7 +77,7 @@ export default function Knowledge({ p, items, reload, editable }) {
                       {k.develop && k.development_wish && <p className="kwish"><b>Wish:</b> {k.development_wish}</p>}
                       <span className="note">Updated {fmt(k.updated_at)}</span>
                     </div>
-                    <Level v={k.level} />
+                    {!editable && canLevel ? <LevelPicker v={k.level} onPick={async v => { if (v !== k.level && await d.run(supabase.from('knowledge').update({ level: v }).eq('id', k.id), `Level set to ${v}.`, { reloadAfter: false })) reload() }} /> : <Level v={k.level} />}
                     {editable && <div className="kact">
                       <button className="btn ghost sm" onClick={() => setEditing(k.id)}>Edit</button>
                       <button className="x" aria-label={'Remove ' + k.title} onClick={() => remove(k)}>×</button>
@@ -95,6 +95,16 @@ export default function Knowledge({ p, items, reload, editable }) {
 const Level = ({ v }) => (
   <div className="klevel" title={`Level ${v} · ${LEVELS[v]}`} aria-label={`Level ${v} of 4, ${LEVELS[v]}`}>
     <span className="kdots">{[1, 2, 3, 4].map(i => <i key={i} className={i <= v ? 'on' : ''} />)}</span>
+    <span className="note">{v} · {LEVELS[v]}</span>
+  </div>
+)
+
+// For chapter leads: set the level with one click
+const LevelPicker = ({ v, onPick }) => (
+  <div className="klevel">
+    <div className="seg" role="radiogroup" aria-label="Level">{LEVELS.map((l, i) => (
+      <button type="button" key={i} role="radio" aria-checked={v === i} title={l} onClick={() => onPick(i)}>{i}</button>
+    ))}</div>
     <span className="note">{v} · {LEVELS[v]}</span>
   </div>
 )
