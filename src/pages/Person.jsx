@@ -104,7 +104,7 @@ export default function PersonPage({ id, mine }) {
     see && ['knowledge', 'Knowledge', priv.knowledge.length],
     see && ['mood', 'Mood & aspirations'],
     see && p.org === 'TCS' && ['onsite', 'Onsite', priv.onsite.filter(v => !['Ended', 'Cancelled'].includes(v.status)).length],
-    (manage || self) && ['perf', manage ? 'Performance & appraisals' : 'Appraisals', priv.appraisals.length],
+    (manage || self) && ['perf', manage && !self ? 'Performance & appraisals' : 'Appraisals', priv.appraisals.length],
     ['feedback', 'Feedback', self ? priv.received.length + priv.external.length : manage ? priv.ratings.length + priv.external.length : 0],
     (P.owner || P.managePeople) && ['admin', 'Administration'],
   ].filter(Boolean)
@@ -178,18 +178,22 @@ export default function PersonPage({ id, mine }) {
       </>}
       {see && tab === 'onsite' && p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} priv={priv_} />}
 
-      {tab === 'perf' && manage && <>
+      {tab === 'perf' && manage && !self && <>
         <section className="sec"><h3>Performance</h3><p className="note">Not visible to {self ? 'the person themself' : p.name.split(' ')[0]}.</p>
           <ScoreGraph entries={perfEntries} labels={PERF} title="Performance" onOpen={() => setOpen('perf')} />
           <ScoreLogger labels={PERF} current={priv.assessment?.performance} noun="performance" onSave={(v, note) => logScore('performance_log', 'performance', v, note, 'Performance saved to the log.')} />
         </section>
         <Appraisals p={p} items={priv.appraisals} priv={priv_} editable self={self} />
       </>}
-      {tab === 'perf' && !manage && self && <Appraisals p={p} items={priv.appraisals} priv={priv_} self />}
+      {tab === 'perf' && self && <>
+        <Appraisals p={p} items={priv.appraisals} priv={priv_} self />
+        <GiveOther kind="appraisal" />
+      </>}
 
       {tab === 'feedback' && <section className="sec"><h3>Peer feedback</h3>
         {manage && <ScoreGraph entries={fbEntries} labels={FEEDBACK} title="Peer feedback" onOpen={() => setOpen('fb')} />}
         {self && <ReceivedFeedback items={priv.received} />}
+        {self && <GiveOther kind="feedback" />}
         {(self || manage) && <ExternalFeedback p={p} items={priv.external} priv={priv_} self={self} />}
         {!manage && !self && <p className="note">{p.name.split(' ')[0]} reads your feedback without your name. {p.name.split(' ')[0]}’s product owner, chapter lead{p.org === 'TCS' ? ', TCS managers' : ''} and owners read it with your name.</p>}
         {!manage && myRatings.length > 0 && myRatings.map(r => (
@@ -607,6 +611,53 @@ function Appraisals({ p, items, priv, editable, self }) {
           <button className="btn">Add appraisal</button>
         </form>
       )}
+    </section>
+  )
+}
+
+// From your own profile: give an appraisal or feedback to a colleague
+function GiveOther({ kind }) {
+  const d = useApp()
+  const [busy, setBusy] = useState(false)
+  const appraisal = kind === 'appraisal'
+  const others = d.people.filter(x => x.active && x.id !== d.me.id && (!appraisal || d.perms.managePerson(x.id))).sort((a, b) => a.name.localeCompare(b.name))
+  if (!others.length) return null
+  async function send(e) {
+    e.preventDefault(); const f = e.currentTarget; const v = Object.fromEntries(new FormData(f))
+    if (!v.person) return
+    setBusy(true)
+    const who = d.people.find(x => x.id === v.person)?.name.split(' ')[0]
+    const call = appraisal
+      ? supabase.from('appraisals').insert({ person_id: v.person, appraisal_date: v.date || today(), period: v.period || null, rating: v.rating, summary: v.summary || null, shared: v.shared === 'on' })
+      : supabase.from('peer_ratings').insert({ person_id: v.person, rater_id: d.me.id, score: Number(v.score), comment: v.comment || null })
+    if (await d.run(call, appraisal ? `Appraisal for ${who} saved.` : `Thanks — feedback for ${who} saved.`, { reloadAfter: false })) f.reset()
+    setBusy(false)
+  }
+  return (
+    <section className="sec">
+      <details className="selfadd give">
+        <summary>{appraisal ? '+ Give an appraisal to someone else' : '+ Give feedback to someone else'}</summary>
+        <p className="note">{appraisal
+          ? 'You can give an appraisal to the people you manage. They only see it when you share it.'
+          : 'They read your feedback without your name. Their product owner, chapter lead, TCS managers (for TCS colleagues) and owners read it with your name.'}</p>
+        <form className="add" onSubmit={send}>
+          <select name="person" aria-label="Colleague" required defaultValue="">
+            <option value="" disabled>Choose a colleague…</option>
+            {others.map(x => <option key={x.id} value={x.id}>{x.name}{x.org ? ' · ' + x.org : ''}</option>)}
+          </select>
+          {appraisal ? <>
+            <input name="date" type="date" aria-label="Date" defaultValue={today()} />
+            <input name="period" placeholder="Period, e.g. H1 2027" aria-label="Period" />
+            <select name="rating" aria-label="Rating" defaultValue="Solid">{PERF.map(r => <option key={r}>{r}</option>)}</select>
+            <input name="summary" placeholder="Summary" aria-label="Summary" className="grow3" />
+            <label className="check"><input type="checkbox" name="shared" /> Share with them</label>
+          </> : <>
+            <select name="score" aria-label="Score" defaultValue="4">{[5, 4, 3, 2, 1].map(v => <option key={v} value={v}>{v} · {FEEDBACK[v - 1]}</option>)}</select>
+            <input name="comment" placeholder="What stood out? (optional)" aria-label="Comment" className="grow3" />
+          </>}
+          <button className="btn" disabled={busy}>{busy ? 'Saving…' : appraisal ? 'Give appraisal' : 'Give feedback'}</button>
+        </form>
+      </details>
     </section>
   )
 }
