@@ -187,11 +187,11 @@ export function Tabs({ items, value, onPick, label, hrefFor }) {
       {items.map(([k, l, n, icon]) => {
         const inner = <>
           <span className="ti"><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[icon || k] || ICONS.info}</svg>{n ? <span className="tn">{n}</span> : null}</span>
-          <span className="tl">{l}</span>
+          <span className="sr">{l}{n ? ` (${n})` : ''}</span>
         </>
         return hrefFor
-          ? <a key={k} role="tab" href={hrefFor(k)} aria-selected={value === k} aria-current={value === k ? 'page' : undefined} className={value === k ? 'on' : ''}>{inner}</a>
-          : <button key={k} type="button" role="tab" aria-selected={value === k} className={value === k ? 'on' : ''} onClick={() => onPick(k)}>{inner}</button>
+          ? <a key={k} role="tab" href={hrefFor(k)} title={l} aria-selected={value === k} aria-current={value === k ? 'page' : undefined} className={value === k ? 'on' : ''}>{inner}</a>
+          : <button key={k} type="button" role="tab" title={l} aria-selected={value === k} className={value === k ? 'on' : ''} onClick={() => onPick(k)}>{inner}</button>
       })}
     </nav>
   )

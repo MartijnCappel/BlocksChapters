@@ -548,3 +548,7 @@ form.add label.file input { width: auto }
 .itabs > .on .ti { background: color-mix(in srgb, var(--brand) 14%, transparent) }
 .itabs > :focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 8px }
 .dash-head .itabs { margin-bottom: 0 }
+/* Icon-only tabs: the name shows as a tooltip and is read out by screen readers */
+.itabs > button, .itabs > a { min-width: 0; padding: 8px 10px 9px }
+.itabs .ti { width: 44px; height: 36px }
+.itabs svg { width: 24px; height: 24px }
