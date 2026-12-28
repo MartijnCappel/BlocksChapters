@@ -51,9 +51,13 @@ export function Chapters() {
   </>)
 }
 
+const CHAPTER_TABS = [['about', 'About'], ['members', 'Members'], ['expertise', 'Expertise']]
 export function ChapterPage({ id }) {
   const d = useApp()
   const [confirm, setConfirm] = useState(false)
+  // Tabs: the chosen tab is remembered while you move between chapters
+  const [tab, setTab] = useState(() => { try { return sessionStorage.getItem('bc-chapter-tab') || 'about' } catch { return 'about' } })
+  const pickTab = k => { setTab(k); try { sessionStorage.setItem('bc-chapter-tab', k) } catch { /* private mode */ } }
   const c = d.chapters.find(x => x.id === id)
   if (!c) return <section className="band"><Empty title="Chapter not found"><a href="#/chapters">Back to chapters</a></Empty></section>
   const ed = d.perms.editChapter(c.id)
@@ -76,7 +80,15 @@ export function ChapterPage({ id }) {
       <MineTag reason={d.rel.chapter(c.id)} />
       <h1>{c.name} <OrgTag org={c.org} /></h1>
       <p className="note">{c.org ? c.org + ' chapter' : 'Chapter'} · last updated {fmt(c.updated_at)}</p>
-      <section className="sec"><h3>About</h3>
+
+      <nav className="ptabs" role="tablist" aria-label="Chapter sections">
+        {CHAPTER_TABS.map(([k, l]) => {
+          const n = k === 'members' ? m.length : k === 'expertise' ? d.goals.filter(g => g.chapter_id === c.id && g.rag !== 'Black').length : 0
+          return <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{l}{n ? <span className="n">{n}</span> : null}</button>
+        })}
+      </nav>
+
+      {tab === 'about' && <><section className="sec"><h3>About</h3>
         <div className="form2">
           <Field label="Name" value={c.name} disabled={!ed} onSave={v => v && save({ name: v })} />
           <Field label="ABN AMRO or TCS chapter" value={c.org} disabled={!ed} options={['ABN AMRO', 'TCS']} onSave={v => save({ org: v || null })} />
@@ -86,7 +98,12 @@ export function ChapterPage({ id }) {
         </div>
         {c.lead_id && <p className="note">Lead since {fmt(c.lead_since)}. Changing the lead moves the previous lead’s role to their history.</p>}
       </section>
-      <section className="sec"><h3>Members <span className="n">{m.length}</span></h3>
+      {d.perms.managePeople && (
+        <section className="sec"><button className="btn danger" onClick={del}>{confirm ? 'Click again to delete this chapter' : 'Delete chapter'}</button></section>
+      )}
+      </>}
+
+      {tab === 'members' && <section className="sec"><h3>Members <span className="n">{m.length}</span></h3>
         {m.length ? m.map(x => (
           <div className={'mem' + (d.rel.person(x.p.id) ? ' mine' : '')} key={x.person_id}>
             <span className="nm"><a href={link('people/' + x.p.id)}>{x.p.name}</a>{x.p.title && <span className="note"> · {x.p.title}</span>}</span><MineTag reason={d.rel.person(x.p.id)} /><OrgTag org={x.p.org} />
@@ -103,11 +120,9 @@ export function ChapterPage({ id }) {
             <button className="btn">Add member</button>
           </form>
         )}
-      </section>
-      <ChapterGoals c={c} />
-      {d.perms.managePeople && (
-        <section className="sec"><button className="btn danger" onClick={del}>{confirm ? 'Click again to delete this chapter' : 'Delete chapter'}</button></section>
-      )}
+      </section>}
+
+      {tab === 'expertise' && <ChapterGoals c={c} />}
     </section>
   )
 }
