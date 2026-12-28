@@ -552,3 +552,25 @@ form.add label.file input { width: auto }
 .itabs > button, .itabs > a { min-width: 0; padding: 8px 10px 9px }
 .itabs .ti { width: 44px; height: 36px }
 .itabs svg { width: 24px; height: 24px }
+
+/* Performance board: 5 at the top, 1 at the bottom */
+.pboard { display: grid; gap: 8px; margin-top: 10px }
+.plane { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: stretch; border: 1px solid var(--line); border-left-width: 6px; border-radius: 10px; padding: 10px 12px; min-height: 64px; transition: background .12s, border-color .12s }
+.plane.pl5 { border-left-color: #034f49 } .plane.pl4 { border-left-color: #06736a } .plane.pl3 { border-left-color: #2fa597 } .plane.pl2 { border-left-color: #f3c000 } .plane.pl1 { border-left-color: #c2410c } .plane.pl0 { border-left-color: var(--line); background: color-mix(in srgb, var(--line) 25%, transparent) }
+.plane.over { background: color-mix(in srgb, var(--brand) 12%, transparent); border-color: var(--brand) }
+.plabel { display: flex; align-items: center; gap: 8px; font-weight: 600 }
+.plabel b { font-size: 26px; line-height: 1; color: var(--brand-dk) }
+.plabel .n { margin-left: auto; font-size: 12px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-dk); border-radius: 999px; padding: 1px 8px }
+.pcards { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.pcard { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: grab; min-width: 150px; box-shadow: 0 1px 2px rgb(0 0 0 / .05) }
+.pcard:active { cursor: grabbing }
+.pcard.dragging { opacity: .45 }
+.pcard .pname { font-weight: 600; color: var(--ink); text-decoration: none }
+.pcard .pname:hover { text-decoration: underline }
+.pmove { display: flex; align-items: center; gap: 4px }
+.pmove > :first-child { margin-right: auto }
+.pmove button { all: unset; cursor: pointer; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; font-size: 11px; color: var(--brand-dk); border: 1px solid var(--line) }
+.pmove button:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 12%, transparent) }
+.pmove button:disabled { opacity: .3; cursor: default }
+.pmove button:focus-visible { outline: 2px solid var(--brand) }
+@media (max-width: 640px) { .plane { grid-template-columns: 1fr } }

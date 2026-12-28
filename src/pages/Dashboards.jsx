@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { supabase, MOOD, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
+import { supabase, MOOD, PERF, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
 import { useApp, OrgTag, Pill, Empty, BlockLink, link, Tabs } from '../ui.jsx'
 import Capacity from './Capacity.jsx'
 import { ItemDialog, DueOrNote } from './ITPlan.jsx'
 
 // Dashboards for managers, product owners and chapter leads.
 // Each shows only the blocks and people the viewer is responsible for.
-const SUBTABS = [['capacity', 'Capacity'], ['team', 'Team'], ['work', 'Work items'], ['knowledge', 'Knowledge']]
+const SUBTABS = [['capacity', 'Capacity'], ['team', 'Team'], ['work', 'Work items'], ['knowledge', 'Knowledge'], ['performance', 'Performance']]
 const inDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
 
 export function dashboardScope(d) {
@@ -66,12 +66,13 @@ export default function Dashboards({ sub = 'capacity' }) {
     <section className="band dash-head">
       <h1>Dashboards</h1>
       <p className="note">{base.reasons.length ? <>Showing {base.reasons.join(' · ')}: {scope.blocks.length} {scope.blocks.length === 1 ? 'block' : 'blocks'}, {scope.people.length} people{valid.length ? ' in the selected teams' : ''}.</> : 'You aren’t responsible for any blocks or people yet, so there is nothing to show.'}</p>
-      <Tabs label="Dashboards" value={tab} hrefFor={k => link('dashboards/' + k)} items={SUBTABS.map(([k, l]) => [k, l, 0, k === 'team' ? 'team' : k])} />
+      <Tabs label="Dashboards" value={tab} hrefFor={k => link('dashboards/' + k)} items={SUBTABS.map(([k, l]) => [k, l, 0, k === 'performance' ? 'perf' : k])} />
     </section>
     {tab === 'capacity' && <Capacity scope={scope} filter={filter} />}
     {tab === 'team' && <Team scope={scope} filter={filter} />}
     {tab === 'work' && <Work scope={scope} filter={filter} />}
     {tab === 'knowledge' && <KnowledgeDash scope={scope} filter={filter} />}
+    {tab === 'performance' && <PerformanceDash scope={scope} filter={filter} />}
   </>)
 }
 
@@ -282,6 +283,84 @@ function KnowledgeDash({ scope, filter }) {
           ))}</tbody>
         </table></div>
       ) : <p className="empty">No development points{list.length !== rows.length ? ' for these filters' : ''}.</p>}
+    </section>
+  </>)
+}
+
+// Performance board: one lane per score, 5 at the top and 1 at the bottom.
+// Drag a person to another lane (or use the arrows) to log their new performance score.
+function PerformanceDash({ scope, filter }) {
+  const d = useApp()
+  const [scores, setScores] = useState(null)    // person id -> performance
+  const [drag, setDrag] = useState(null)
+  const [over, setOver] = useState(null)
+  const [q, setQ] = useState('')
+  const people = scope.people.filter(p => p.active)
+  const ids = people.map(p => p.id)
+  const idKey = ids.join(',')
+  useEffect(() => {
+    if (!ids.length) { setScores({}); return }
+    supabase.from('person_assessment').select('person_id, performance').in('person_id', ids)
+      .then(r => setScores(Object.fromEntries((r.data || []).map(a => [a.person_id, a.performance]))))
+  }, [idKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!scores) return <section className="band"><p className="note">Loading performance…</p></section>
+  const bname = pid => d.bm.filter(m => m.person_id === pid).map(m => d.blocks.find(b => b.id === m.block_id)?.name).filter(Boolean).join(', ')
+  const shown = people.filter(p => !q || (p.name + ' ' + (p.title || '') + ' ' + bname(p.id)).toLowerCase().includes(q.toLowerCase()))
+  const lane = v => shown.filter(p => (scores[p.id] || 0) === v).sort((a, b) => a.name.localeCompare(b.name))
+  const rated = people.filter(p => scores[p.id]).length
+  const move = async (p, v) => {
+    if (!v || scores[p.id] === v) return
+    const before = scores[p.id]
+    setScores(s => ({ ...s, [p.id]: v }))   // show it at once; undo if saving fails
+    const ok = await d.run(supabase.from('performance_log').insert({ person_id: p.id, performance: v, note: 'Moved on the performance board' }),
+      `${p.name}: performance ${v} · ${PERF[v - 1]}.`, { reloadAfter: false })
+    if (!ok) setScores(s => ({ ...s, [p.id]: before }))
+  }
+  const avg = rated ? (people.reduce((t, p) => t + (scores[p.id] || 0), 0) / rated).toFixed(1) : '—'
+  const card = p => {
+    const v = scores[p.id] || 0
+    return (
+      <div key={p.id} className={'pcard' + (drag === p.id ? ' dragging' : '')} draggable
+        onDragStart={e => { setDrag(p.id); e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move' }}
+        onDragEnd={() => { setDrag(null); setOver(null) }}>
+        <a href={link('people/' + p.id)} className="pname" draggable={false}>{p.name}</a>
+        <span className="note">{bname(p.id) || 'no block'}</span>
+        <span className="pmove">
+          <OrgTag org={p.org} />
+          <button type="button" aria-label={`Move ${p.name} up`} title="Higher" disabled={v === 5} onClick={() => move(p, Math.min(5, (v || 0) + 1))}>▲</button>
+          <button type="button" aria-label={`Move ${p.name} down`} title="Lower" disabled={v === 1 || !v} onClick={() => move(p, Math.max(1, v - 1))}>▼</button>
+        </span>
+      </div>
+    )
+  }
+  return (<>
+    <section className="band hero">
+      <div className="figs">
+        <div><div className="big">{rated} / {people.length}</div><span>people with a performance score</span></div>
+        <div className="fig"><b>{avg}</b><span>average (1–5)</span></div>
+        {[5, 4, 3, 2, 1].map(v => <div className="fig" key={v}><b>{people.filter(p => scores[p.id] === v).length}</b><span>{v} · {PERF[v - 1]}</span></div>)}
+      </div>
+    </section>
+    {filter}
+    <section className="band">
+      <div className="bar"><input className="grow" type="search" placeholder="Search name, title or block" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <p className="note">Drag someone to another row, or use ▲ ▼, to log their new performance score. Every change is added to their performance history.</p>
+      {people.length ? (
+        <div className="pboard">
+          {[5, 4, 3, 2, 1, 0].map(v => {
+            const list = lane(v)
+            return (
+              <div key={v} className={'plane pl' + v + (over === v ? ' over' : '')}
+                onDragOver={e => { if (v && drag) { e.preventDefault(); setOver(v) } }}
+                onDragLeave={() => setOver(o => (o === v ? null : o))}
+                onDrop={e => { e.preventDefault(); setOver(null); const p = people.find(x => x.id === e.dataTransfer.getData('text/plain')); if (p && v) move(p, v) }}>
+                <div className="plabel">{v ? <><b>{v}</b><span>{PERF[v - 1]}</span></> : <span>Not rated yet</span>}<span className="n">{list.length}</span></div>
+                <div className="pcards">{list.length ? list.map(card) : <span className="note">{v ? 'Drop someone here' : 'Everyone has a score'}</span>}</div>
+              </div>
+            )
+          })}
+        </div>
+      ) : <Empty title="Nobody here">There are no people you’re responsible for.</Empty>}
     </section>
   </>)
 }
