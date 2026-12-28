@@ -196,3 +196,14 @@ export function Tabs({ items, value, onPick, label, hrefFor }) {
     </nav>
   )
 }
+
+// Searching colleagues: every word must appear in their name, title, function, blocks or chapters
+export function matchPerson(d, p, q) {
+  const words = (q || '').toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const blocks = d.bm.filter(m => m.person_id === p.id).map(m => d.blocks.find(b => b.id === m.block_id)?.name)
+  const chapters = [...d.cm.filter(m => m.person_id === p.id).map(m => d.chapters.find(c => c.id === m.chapter_id)?.name),
+    ...d.chapters.filter(c => c.lead_id === p.id).map(c => c.name)]
+  const hay = [p.name, p.func, p.title, p.org, ...blocks, ...chapters].filter(Boolean).join(' ').toLowerCase()
+  return words.every(w => hay.includes(w))
+}

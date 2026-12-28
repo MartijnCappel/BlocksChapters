@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Fragment } from 'react'
 import { ORGS, FUNCS, byRelevance } from '../lib.js'
-import { useApp, OrgTag, Empty, MineTag } from '../ui.jsx'
+import { useApp, OrgTag, Empty, MineTag, matchPerson } from '../ui.jsx'
 import { AddPersonDialog } from './Invite.jsx'
 
 export default function People() {
@@ -13,11 +13,9 @@ export default function People() {
   const [adding, setAdding] = useState(false)
   const bname = id => d.blocks.find(b => b.id === id)?.name
   const cname = id => d.chapters.find(c => c.id === id)?.name
-  // search on name, title, function and block names (e.g. "OP2A" or "AI Team")
-  const blocksText = p => d.bm.filter(m => m.person_id === p.id).map(m => bname(m.block_id)).join(' ')
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+  // search on name, title, function, block and chapter (e.g. "OP2A" or "Mainframe Development")
   const list = d.people.filter(p => (left ? !p.active : p.active) && (!org || p.org === org) && (!fn || p.func === fn)
-    && words.every(w => (p.name + ' ' + p.func + ' ' + (p.title || '') + ' ' + blocksText(p)).toLowerCase().includes(w))).sort(byRelevance(d.rel, 'person'))
+    && matchPerson(d, p, q)).sort(byRelevance(d.rel, 'person'))
   const nRel = list.filter(p => d.rel.person(p.id)).length
   const cols = 5
 
@@ -26,7 +24,7 @@ export default function People() {
       <h1>People</h1>
       <p className="note">{list.length} shown. People relevant to you come first, in green. Open a person for more.</p>
       <div className="bar">
-        <input className="grow" type="search" placeholder="Search name, title, function or block" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="grow" type="search" placeholder="Search name, title, function, block or chapter" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Organisation" value={org} onChange={e => setOrg(e.target.value)}><option value="">All organisations</option>{ORGS.map(o => <option key={o}>{o}</option>)}</select>
         <select aria-label="Function" value={fn} onChange={e => setFn(e.target.value)}><option value="">All functions</option>{FUNCS.map(o => <option key={o}>{o}</option>)}</select>
         <select aria-label="Status" value={left ? '1' : ''} onChange={e => setLeft(!!e.target.value)}><option value="">Current</option><option value="1">Left</option></select>

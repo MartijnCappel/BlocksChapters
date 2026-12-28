@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, MOOD, PERF, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
-import { useApp, OrgTag, Pill, Empty, BlockLink, link, Tabs } from '../ui.jsx'
+import { useApp, OrgTag, Pill, Empty, BlockLink, link, Tabs, matchPerson } from '../ui.jsx'
 import Capacity from './Capacity.jsx'
 import { ItemDialog, DueOrNote } from './ITPlan.jsx'
 
@@ -82,7 +82,7 @@ function Team({ scope, filter }) {
   const [q, setQ] = useState('')
   const bname = id => d.blocks.find(b => b.id === id)?.name
   const cname = id => d.chapters.find(c => c.id === id)?.name
-  const list = scope.people.filter(p => p.active && (!q || (p.name + ' ' + (p.title || '')).toLowerCase().includes(q.toLowerCase()))).sort(byRelevance(d.rel, 'person'))
+  const list = scope.people.filter(p => p.active && matchPerson(d, p, q)).sort(byRelevance(d.rel, 'person'))
   const det = p => d.details[p.id] || {}
   const moods = list.map(p => det(p).mood).filter(Boolean)
   const low = list.filter(p => det(p).mood && det(p).mood <= 2)
@@ -101,7 +101,7 @@ function Team({ scope, filter }) {
     </section>
     {filter}
     <section className="band">
-      <div className="bar"><input className="grow" type="search" placeholder="Search name or title" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <div className="bar"><input className="grow" type="search" placeholder="Search name, title, block or chapter" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
       {list.length ? (
         <div className="scroll"><table className="stack">
           <thead><tr><th>Name</th><th>Organisation</th><th>Blocks</th><th>Chapters</th><th className="num">At account</th><th>Mood</th><th>Leaves</th></tr></thead>
@@ -305,7 +305,7 @@ function PerformanceDash({ scope, filter }) {
   }, [idKey]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!scores) return <section className="band"><p className="note">Loading performance…</p></section>
   const bname = pid => d.bm.filter(m => m.person_id === pid).map(m => d.blocks.find(b => b.id === m.block_id)?.name).filter(Boolean).join(', ')
-  const shown = people.filter(p => !q || (p.name + ' ' + (p.title || '') + ' ' + bname(p.id)).toLowerCase().includes(q.toLowerCase()))
+  const shown = people.filter(p => matchPerson(d, p, q))
   const lane = v => shown.filter(p => (scores[p.id] || 0) === v).sort((a, b) => a.name.localeCompare(b.name))
   const rated = people.filter(p => scores[p.id]).length
   const move = async (p, v) => {
@@ -343,7 +343,7 @@ function PerformanceDash({ scope, filter }) {
     </section>
     {filter}
     <section className="band">
-      <div className="bar"><input className="grow" type="search" placeholder="Search name, title or block" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
+      <div className="bar"><input className="grow" type="search" placeholder="Search name, title, block or chapter" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
       <p className="note">Drag someone to another row, or use ▲ ▼, to log their new performance score. Every change is added to their performance history.</p>
       {people.length ? (
         <div className="pboard">
