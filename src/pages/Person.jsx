@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Knowledge from './Knowledge.jsx'
 import { supabase, ORGS, FUNCS, MOOD, PERF, APP_ROLES, BLOCK_ROLES, fmt, tenure, today } from '../lib.js'
-import { useApp, OrgTag, Pill, Field, Scale, Empty, MineTag, link, BlockLink } from '../ui.jsx'
+import { useApp, OrgTag, Pill, Field, Scale, Empty, MineTag, link, BlockLink, Tabs } from '../ui.jsx'
 import { adminCall, InviteDialog, suggestUsername } from './Invite.jsx'
 import { ScoreLogger, ScoreGraph, HistoryDialog } from './ScoreLog.jsx'
 import { ItemDialog, Due } from './ITPlan.jsx'
@@ -120,13 +120,7 @@ export default function PersonPage({ id, mine }) {
       <p className="chips"><OrgTag org={p.org} /> <span>{p.func}</span>{see && det.join_date && <span className="note">· at the account {tenure(det.join_date)}</span>}{!p.active && <Pill tone="no">Left</Pill>}
         {p.app_roles.map(r => <span key={r} className="lab">{APP_ROLES.find(x => x[0] === r)?.[1] || r}</span>)}</p>
 
-      <nav className="ptabs" role="tablist" aria-label="Profile sections">
-        {tabs.map(([k, l, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>
-            {l}{n ? <span className="n">{n}</span> : null}
-          </button>
-        ))}
-      </nav>
+      <Tabs label="Profile sections" items={tabs} value={tab} onPick={pickTab} />
 
       {tab === 'about' && <section className="sec"><h3>Basics</h3>
         <div className="form2">

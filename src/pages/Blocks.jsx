@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase, BLOCK_ROLES, RAG_LABEL, fmt, today, byRelevance } from '../lib.js'
-import { useApp, Rag, Pill, OrgTag, Empty, Field, MineTag, link, BlockLink } from '../ui.jsx'
+import { useApp, Rag, Pill, OrgTag, Empty, Field, MineTag, link, BlockLink, Tabs } from '../ui.jsx'
 import { BlockPlan } from './ITPlan.jsx'
 
 export function teamOf(d, bid) {
@@ -132,12 +132,7 @@ export function BlockPage({ id }) {
       <div className="ch"><Rag rag={b.rag} /><h1>{b.name}</h1></div>
       <p className="note">Block · last updated {fmt(b.updated_at)}</p>
 
-      <nav className="ptabs" role="tablist" aria-label="Block sections">
-        {BLOCK_TABS.map(([k, l]) => {
-          const n = k === 'status' ? 0 : k === 'team' ? t.length : open_(k)
-          return <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{l}{n ? <span className="n">{n}</span> : null}</button>
-        })}
-      </nav>
+      <Tabs label="Block sections" value={tab} onPick={pickTab} items={BLOCK_TABS.map(([k, l]) => [k, l, k === 'status' ? 0 : k === 'team' ? t.length : open_(k)])} />
 
       {tab === 'status' && <><section className="sec"><h3>Status</h3>
         <div className="form2">

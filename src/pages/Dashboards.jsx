@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, MOOD, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
-import { useApp, OrgTag, Pill, Empty, BlockLink, link } from '../ui.jsx'
+import { useApp, OrgTag, Pill, Empty, BlockLink, link, Tabs } from '../ui.jsx'
 import Capacity from './Capacity.jsx'
 import { ItemDialog, DueOrNote } from './ITPlan.jsx'
 
@@ -66,9 +66,7 @@ export default function Dashboards({ sub = 'capacity' }) {
     <section className="band dash-head">
       <h1>Dashboards</h1>
       <p className="note">{base.reasons.length ? <>Showing {base.reasons.join(' · ')}: {scope.blocks.length} {scope.blocks.length === 1 ? 'block' : 'blocks'}, {scope.people.length} people{valid.length ? ' in the selected teams' : ''}.</> : 'You aren’t responsible for any blocks or people yet, so there is nothing to show.'}</p>
-      <nav className="subtabs" aria-label="Dashboards">
-        {SUBTABS.map(([k, l]) => <a key={k} href={link('dashboards/' + k)} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}
-      </nav>
+      <Tabs label="Dashboards" value={tab} hrefFor={k => link('dashboards/' + k)} items={SUBTABS.map(([k, l]) => [k, l, 0, k === 'team' ? 'team' : k])} />
     </section>
     {tab === 'capacity' && <Capacity scope={scope} filter={filter} />}
     {tab === 'team' && <Team scope={scope} filter={filter} />}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase, fmt, byRelevance } from '../lib.js'
-import { useApp, OrgTag, Empty, Field, MineTag, link } from '../ui.jsx'
+import { useApp, OrgTag, Empty, Field, MineTag, link, Tabs } from '../ui.jsx'
 import { ChapterGoals } from './Goals.jsx'
 import { StatusCount } from './Blocks.jsx'
 
@@ -81,12 +81,7 @@ export function ChapterPage({ id }) {
       <h1>{c.name} <OrgTag org={c.org} /></h1>
       <p className="note">{c.org ? c.org + ' chapter' : 'Chapter'} · last updated {fmt(c.updated_at)}</p>
 
-      <nav className="ptabs" role="tablist" aria-label="Chapter sections">
-        {CHAPTER_TABS.map(([k, l]) => {
-          const n = k === 'members' ? m.length : k === 'expertise' ? d.goals.filter(g => g.chapter_id === c.id && g.rag !== 'Black').length : 0
-          return <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>{l}{n ? <span className="n">{n}</span> : null}</button>
-        })}
-      </nav>
+      <Tabs label="Chapter sections" value={tab} onPick={pickTab} items={CHAPTER_TABS.map(([k, l]) => [k, l, k === 'members' ? m.length : k === 'expertise' ? d.goals.filter(g => g.chapter_id === c.id && g.rag !== 'Black').length : 0, k === 'about' ? 'info' : k])} />
 
       {tab === 'about' && <><section className="sec"><h3>About</h3>
         <div className="form2">

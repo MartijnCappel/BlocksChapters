@@ -158,3 +158,41 @@ export async function copyText(text, el) {
     return false
   }
 }
+
+// ---------------------------------------------------------------- tabs with simple icons
+// Line icons (24×24, stroke) drawn for this app; one per tab key.
+const ICONS = {
+  about: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></>,
+  teams: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  work: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8l1.5 1.5L12 7M8 14l1.5 1.5L12 13M14.5 8.5H17M14.5 14.5H17" /></>,
+  knowledge: <><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z" /><path d="M4 20a2 2 0 0 0 2 1h13v-3M9 7h6M9 11h5" /></>,
+  mood: <><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5c1 1.3 2.2 2 3.5 2s2.5-.7 3.5-2M9 9.5v.5M15 9.5v.5" /></>,
+  onsite: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z" /></>,
+  perf: <><circle cx="12" cy="9" r="6" /><path d="M8.5 13.8L7 21l5-2.5 5 2.5-1.5-7.2" /></>,
+  feedback: <path d="M4 5h16v11H9l-5 4z" />,
+  admin: <><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M16 7l2.5 2.5M18.5 4.5L21 7" /></>,
+  status: <path d="M3 12h4l3-7 4 14 3-7h4" />,
+  team: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14c2.3 0 4 1.5 4.5 4" /></>,
+  members: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14c2.3 0 4 1.5 4.5 4" /></>,
+  milestone: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  roadmap: <><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" /></>,
+  it: <><rect x="3" y="4" width="18" height="7" rx="1.5" /><rect x="3" y="13" width="18" height="7" rx="1.5" /><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6" /></>,
+  expertise: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />,
+  capacity: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
+}
+export function Tabs({ items, value, onPick, label, hrefFor }) {
+  return (
+    <nav className="itabs" role="tablist" aria-label={label}>
+      {items.map(([k, l, n, icon]) => {
+        const inner = <>
+          <span className="ti"><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[icon || k] || ICONS.info}</svg>{n ? <span className="tn">{n}</span> : null}</span>
+          <span className="tl">{l}</span>
+        </>
+        return hrefFor
+          ? <a key={k} role="tab" href={hrefFor(k)} aria-selected={value === k} aria-current={value === k ? 'page' : undefined} className={value === k ? 'on' : ''}>{inner}</a>
+          : <button key={k} type="button" role="tab" aria-selected={value === k} className={value === k ? 'on' : ''} onClick={() => onPick(k)}>{inner}</button>
+      })}
+    </nav>
+  )
+}
