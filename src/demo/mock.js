@@ -159,6 +159,8 @@ function beforeWrite(t, row, old) {
   }
   if (t === 'onsite_visits') { if (old) { row.person_id = old.person_id; row.updated_at = now() } else row.created_by = myId() || row.created_by }
   if ((t === 'mood_log' || t === 'performance_log') && !old) row.author_id = myId() || row.author_id
+  // performance: only the last change of a day is kept
+  if (t === 'performance_log' && !old) db.performance_log = db.performance_log.filter(x => !(x.person_id === row.person_id && x.logged_on === (row.logged_on || today())))
   if (t === 'chapters' && old && row.lead_id !== old.lead_id) {
     if (old.lead_id) history(old.lead_id, 'Chapter', old.name, 'Chapter lead', old.lead_since)
     row.lead_since = row.lead_id ? today() : null
