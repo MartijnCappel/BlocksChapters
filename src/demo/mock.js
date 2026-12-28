@@ -353,6 +353,12 @@ const RPC = {
   },
   archive_ended_memberships() {
     const t = today(); let n = 0
+    // people whose end date has passed no longer work on the account
+    for (const det of db.person_details.filter(x => x.end_date && x.end_date < t)) {
+      for (const tt of ['block_members', 'chapter_members']) db[tt].forEach(m => { if (m.person_id === det.person_id) m.until = m.until && m.until < det.end_date ? m.until : det.end_date })
+      db.chapters.forEach(c => { if (c.lead_id === det.person_id) c.lead_id = null })
+      const p = db.people.find(x => x.id === det.person_id); if (p?.active) { p.active = false; n++ }
+    }
     for (const tt of ['block_members', 'chapter_members']) {
       const gone = db[tt].filter(m => m.until && m.until < t)
       db[tt] = db[tt].filter(m => !(m.until && m.until < t))

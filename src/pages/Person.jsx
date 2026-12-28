@@ -132,9 +132,14 @@ export default function PersonPage({ id, mine }) {
           {see && <>
             <Field label="Birthday" type="date" value={det.birthday} onSave={v => saveDetails({ birthday: v })} />
             <Field label="Joined the account" type="date" value={det.join_date} onSave={v => saveDetails({ join_date: v })} />
-            <Field label="End date (leaving)" type="date" value={det.end_date} disabled={self && !P.owner} onSave={v => saveDetails({ end_date: v })} />
+            <Field label="End date (leaving)" type="date" value={det.end_date} disabled={self && !P.owner} onSave={async v => {
+              await saveDetails({ end_date: v })
+              // a passed end date: no longer on the account — blocks and chapters move to history
+              if (v && v < today()) { await supabase.rpc('archive_ended_memberships'); await d.reload(); reloadPriv() }
+            }} />
           </>}
         </div>
+        {see && det.end_date && <p className="note">{det.end_date < today() ? `Left the account on ${fmt(det.end_date)}: no longer in a block or chapter.` : `Leaves the account on ${fmt(det.end_date)}. After that date ${p.name.split(' ')[0]} is marked as left and their blocks and chapters move to history.`}</p>}
         <p className="note">{see ? `Birthday, start and end date are visible to ${self ? 'you, ' : ''}the product owner of their block, their chapter lead${p.org === 'TCS' ? ', TCS managers' : ''} and owners.`
           : `Birthday, start and end date are only visible to ${p.name.split(' ')[0]}, their product owner, chapter lead${p.org === 'TCS' ? ', TCS managers' : ''} and owners.`}</p>
       </section>}
