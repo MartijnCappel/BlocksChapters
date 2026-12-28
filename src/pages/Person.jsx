@@ -38,6 +38,9 @@ export default function PersonPage({ id, mine }) {
   const see = !!p && P.seePerson(p.id)
   const manage = !!p && P.managePerson(p.id)
   const self = p?.id === d.me.id
+  // Tabs: each part of the profile on its own tab; the chosen tab is remembered while you browse
+  const [tabPick, setTabPick] = useState(() => { try { return sessionStorage.getItem('bc-person-tab') || 'about' } catch { return 'about' } })
+  const pickTab = k => { setTabPick(k); try { sessionStorage.setItem('bc-person-tab', k) } catch { /* private mode */ } }
   const [priv, reloadPriv] = usePrivate(id, !!p, self)
   const [invite, setInvite] = useState(null)
   const [confirm, setConfirm] = useState('')
@@ -90,6 +93,19 @@ export default function PersonPage({ id, mine }) {
   }
 
   const myRatings = priv.ratings.filter(r => r.rater_id === d.me.id)
+  const openWork = d.assignees.filter(a => a.person_id === p.id && d.itb.some(x => x.item_id === a.item_id && x.block_id === a.block_id && x.rag !== 'Black')).length
+  const hasWork = d.assignees.some(a => a.person_id === p.id)
+  const tabs = [
+    ['about', 'About'],
+    ['teams', 'Blocks & chapters', myBlocks.length + myChapters.length + d.chapters.filter(c => c.lead_id === p.id).length],
+    hasWork && ['work', 'Work items', openWork],
+    see && ['mood', 'Mood & aspirations'],
+    see && p.org === 'TCS' && ['onsite', 'Onsite', priv.onsite.filter(v => !['Ended', 'Cancelled'].includes(v.status)).length],
+    (manage || self) && ['perf', manage ? 'Performance & appraisals' : 'Appraisals', priv.appraisals.length],
+    ['feedback', 'Feedback', self ? priv.received.length + priv.external.length : manage ? priv.ratings.length + priv.external.length : 0],
+    (P.owner || P.managePeople) && ['admin', 'Administration'],
+  ].filter(Boolean)
+  const tab = tabs.some(t => t[0] === tabPick) ? tabPick : 'about'
   const editBasics = self || P.managePeople
 
   return (
@@ -101,7 +117,15 @@ export default function PersonPage({ id, mine }) {
       <p className="chips"><OrgTag org={p.org} /> <span>{p.func}</span>{see && det.join_date && <span className="note">· at the account {tenure(det.join_date)}</span>}{!p.active && <Pill tone="no">Left</Pill>}
         {p.app_roles.map(r => <span key={r} className="lab">{APP_ROLES.find(x => x[0] === r)?.[1] || r}</span>)}</p>
 
-      <section className="sec"><h3>Basics</h3>
+      <nav className="ptabs" role="tablist" aria-label="Profile sections">
+        {tabs.map(([k, l, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pickTab(k)}>
+            {l}{n ? <span className="n">{n}</span> : null}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'about' && <section className="sec"><h3>Basics</h3>
         <div className="form2">
           <Field label="Name" value={p.name} disabled={!editBasics} onSave={v => v && savePerson({ name: v })} />
           <Field label="Title" value={p.title} disabled={!editBasics} placeholder={self ? 'Your job title, e.g. Senior Java Engineer' : 'Job title'} onSave={v => savePerson({ title: v })} />
@@ -116,11 +140,11 @@ export default function PersonPage({ id, mine }) {
         </div>
         <p className="note">{see ? `Birthday, start and end date are visible to ${self ? 'you, ' : ''}the product owner of their block, their chapter lead${p.org === 'TCS' ? ', TCS managers' : ''} and owners.`
           : `Birthday, start and end date are only visible to ${p.name.split(' ')[0]}, their product owner, chapter lead${p.org === 'TCS' ? ', TCS managers' : ''} and owners.`}</p>
-      </section>
+      </section>}
 
-      <WorkItems p={p} />
+      {tab === 'work' && <WorkItems p={p} />}
 
-      <section className="sec"><h3>Blocks &amp; chapters</h3>
+      {tab === 'teams' && <section className="sec"><h3>Blocks &amp; chapters</h3>
         {myBlocks.map(m => (
           <Membership key={m.block_id + m.role} name={bname(m.block_id)} label={m.role} row={m} can={P.editBlockTeam(m.block_id)}
             link={<BlockLink id={m.block_id} className="nm">{bname(m.block_id)}</BlockLink>}
@@ -137,9 +161,9 @@ export default function PersonPage({ id, mine }) {
         {!myBlocks.length && !myChapters.length && !d.chapters.some(c => c.lead_id === p.id) && <p className="empty">Not in a block or chapter.</p>}
         {p.active && <JoinForms p={p} />}
         {see && <History p={p} items={priv.history} reload={reloadPriv} />}
-      </section>
+      </section>}
 
-      {see ? <>
+      {see && tab === 'mood' && <>
         <section className="sec"><h3>Mood</h3>
           <ScoreGraph entries={moodEntries} labels={MOOD} title="Mood" onOpen={() => setOpen('mood')} />
           <ScoreLogger labels={MOOD} current={det.mood} noun="mood" onSave={(v, note) => logScore('mood_log', 'mood', v, note, 'Mood saved to the log.')} />
@@ -147,19 +171,19 @@ export default function PersonPage({ id, mine }) {
         <section className="sec"><h3>Aspirations</h3>
           <div className="form2"><Field label="What would they like to do or grow into?" type="area" value={det.aspirations} onSave={v => saveDetails({ aspirations: v })} /></div>
         </section>
-        {p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} priv={priv_} />}
-      </> : null}
+      </>}
+      {see && tab === 'onsite' && p.org === 'TCS' && <Onsite p={p} visits={priv.onsite} priv={priv_} />}
 
-      {manage && <>
+      {tab === 'perf' && manage && <>
         <section className="sec"><h3>Performance</h3><p className="note">Not visible to {self ? 'the person themself' : p.name.split(' ')[0]}.</p>
           <ScoreGraph entries={perfEntries} labels={PERF} title="Performance" onOpen={() => setOpen('perf')} />
           <ScoreLogger labels={PERF} current={priv.assessment?.performance} noun="performance" onSave={(v, note) => logScore('performance_log', 'performance', v, note, 'Performance saved to the log.')} />
         </section>
         <Appraisals p={p} items={priv.appraisals} priv={priv_} editable self={self} />
       </>}
-      {!manage && self && <Appraisals p={p} items={priv.appraisals} priv={priv_} self />}
+      {tab === 'perf' && !manage && self && <Appraisals p={p} items={priv.appraisals} priv={priv_} self />}
 
-      <section className="sec"><h3>Peer feedback</h3>
+      {tab === 'feedback' && <section className="sec"><h3>Peer feedback</h3>
         {manage && <ScoreGraph entries={fbEntries} labels={FEEDBACK} title="Peer feedback" onOpen={() => setOpen('fb')} />}
         {self && <ReceivedFeedback items={priv.received} />}
         {(self || manage) && <ExternalFeedback p={p} items={priv.external} priv={priv_} self={self} />}
@@ -178,9 +202,9 @@ export default function PersonPage({ id, mine }) {
             <button className="btn">Give feedback</button>
           </form>
         )}
-      </section>
+      </section>}
 
-      {(P.owner || P.managePeople) && (
+      {tab === 'admin' && (P.owner || P.managePeople) && (
         <section className="sec admin-box"><h3>Administration</h3>
           {P.owner && <>
             <div className="mem"><span className="nm">Login</span>

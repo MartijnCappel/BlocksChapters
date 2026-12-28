@@ -490,3 +490,11 @@ form.add label.file input { width: auto }
 .card { position: relative }
 .card-org { position: absolute; top: 14px; right: 14px }
 .card:has(.card-org) h3, .card:has(.card-org) .mine-tag { padding-right: 84px }
+
+/* Profile tabs */
+.ptabs { display: flex; gap: 4px; margin: 18px 0 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin }
+.ptabs button { all: unset; cursor: pointer; padding: 11px 16px; font-weight: 600; font-size: 15px; color: var(--mute); border-bottom: 3px solid transparent; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px }
+.ptabs button:hover { color: var(--ink) }
+.ptabs button.on { color: var(--brand-dk); border-bottom-color: var(--y, #f3c000) }
+.ptabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 6px }
+.ptabs .n { font-size: 12px; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand-dk); border-radius: 999px; padding: 1px 7px }
