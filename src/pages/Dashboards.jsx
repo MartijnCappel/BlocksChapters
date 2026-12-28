@@ -320,16 +320,14 @@ function PerformanceDash({ scope, filter }) {
   const card = p => {
     const v = scores[p.id] || 0
     return (
-      <div key={p.id} className={'pcard' + (drag === p.id ? ' dragging' : '')} draggable
+      <div key={p.id} className={'pcard' + (drag === p.id ? ' dragging' : '')} draggable tabIndex={0}
+        aria-label={`${p.name}, ${bname(p.id) || 'no block'}, performance ${v || 'not rated'}. Use arrow up or down to change.`}
+        title="Drag to another row (or focus and press ↑ / ↓)"
+        onKeyDown={e => { if (e.key === 'ArrowUp') { e.preventDefault(); move(p, Math.min(5, (v || 0) + 1)) } if (e.key === 'ArrowDown' && v > 1) { e.preventDefault(); move(p, v - 1) } }}
         onDragStart={e => { setDrag(p.id); e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move' }}
         onDragEnd={() => { setDrag(null); setOver(null) }}>
-        <a href={link('people/' + p.id)} className="pname" draggable={false}>{p.name}</a>
-        <span className="note">{bname(p.id) || 'no block'}</span>
-        <span className="pmove">
-          <OrgTag org={p.org} />
-          <button type="button" aria-label={`Move ${p.name} up`} title="Higher" disabled={v === 5} onClick={() => move(p, Math.min(5, (v || 0) + 1))}>▲</button>
-          <button type="button" aria-label={`Move ${p.name} down`} title="Lower" disabled={v === 1 || !v} onClick={() => move(p, Math.max(1, v - 1))}>▼</button>
-        </span>
+        <span className="pname">{p.name}</span>
+        <span className="pblock">{bname(p.id) || 'no block'}</span>
       </div>
     )
   }
@@ -344,7 +342,7 @@ function PerformanceDash({ scope, filter }) {
     {filter}
     <section className="band">
       <div className="bar"><input className="grow" type="search" placeholder="Search name, title, block or chapter" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} /></div>
-      <p className="note">Drag someone to another row, or use ▲ ▼, to log their new performance score. Every change is added to their performance history.</p>
+      <p className="note">Drag someone to another row to log their new performance score (with the keyboard: focus a name and press ↑ or ↓). Every change is added to their performance history.</p>
       {people.length ? (
         <div className="pboard">
           {[5, 4, 3, 2, 1, 0].map(v => {
