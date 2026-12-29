@@ -593,3 +593,5 @@ form.add label.file input { width: auto }
 .drill-h.focus { background: color-mix(in srgb, var(--brand) 8%, transparent); border-radius: 8px; padding: 8px 12px; margin: 8px 0 }
 h2 .link.small { all: unset; cursor: pointer; font: 500 13px Inter, sans-serif; color: var(--brand-dk); text-decoration: underline; margin-left: 12px }
 .give select[name=person] { flex: 1 1 260px; min-width: 240px }
+.pill.ok { background: light-dark(#e2f4ea, #10301f); color: light-dark(#006b3f, #6fd39d) }
+.pulse td { vertical-align: top }

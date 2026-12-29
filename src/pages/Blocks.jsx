@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { supabase, BLOCK_ROLES, RAG_LABEL, fmt, today, byRelevance } from '../lib.js'
+import { useState, useEffect } from 'react'
+import { supabase, BLOCK_ROLES, RAG_LABEL, MOOD, fmt, today, byRelevance } from '../lib.js'
 import { useApp, Rag, Pill, OrgTag, Empty, Field, MineTag, link, BlockLink, Tabs } from '../ui.jsx'
 import { BlockPlan } from './ITPlan.jsx'
 
@@ -173,6 +173,7 @@ export function BlockPage({ id }) {
             </div>
           )
         })}
+        <TeamPulse t={t} />
         {team && (
           <form className="add" onSubmit={addMember}>
             <select name="person_id" aria-label="Person" required defaultValue="">
@@ -189,5 +190,50 @@ export function BlockPage({ id }) {
       {tab === 'roadmap' && <BlockPlan b={b} plan="roadmap" />}
       {tab === 'it' && <BlockPlan b={b} plan="it" />}
     </section>
+  )
+}
+
+// Team tab: mood, aspirations and current or upcoming onsite per person (only people whose details you may see)
+function TeamPulse({ t }) {
+  const d = useApp()
+  const people = [...new Map(t.map(m => [m.p.id, m.p])).values()].filter(p => d.perms.seePerson(p.id)).sort((a, b) => a.name.localeCompare(b.name))
+  const ids = people.map(p => p.id).join(',')
+  const [visits, setVisits] = useState([])
+  useEffect(() => {
+    const list = ids ? ids.split(',') : []
+    if (!list.some(id => d.people.find(p => p.id === id)?.org === 'TCS')) { setVisits([]); return }
+    const t0 = today()
+    supabase.from('onsite_visits').select('*').in('person_id', list).then(r =>
+      setVisits((r.data || []).filter(v => !['Ended', 'Cancelled'].includes(v.status) && (!v.end_date || v.end_date >= t0))
+        .sort((a, b) => (a.start_date || '').localeCompare(b.start_date || ''))))
+  }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!people.length) return null
+  const t0 = today()
+  return (
+    <div className="pulse">
+      <h3 className="mt">Mood, aspirations &amp; onsite</h3>
+      <p className="note">Onsite shows current and planned visits only, not past ones.</p>
+      <div className="scroll"><table className="stack">
+        <thead><tr><th>Name</th><th>Mood</th><th>Aspirations</th><th>Onsite (now or planned)</th></tr></thead>
+        <tbody>{people.map(p => {
+          const x = d.details[p.id] || {}
+          const vs = visits.filter(v => v.person_id === p.id)
+          return (
+            <tr key={p.id}>
+              <td data-l="Name"><a href={link('people/' + p.id)}><b>{p.name}</b></a> <OrgTag org={p.org} /></td>
+              <td data-l="Mood">{x.mood ? <Pill tone={x.mood <= 2 ? 'no' : x.mood >= 4 ? 'ok' : ''}>{x.mood} · {MOOD[x.mood - 1]}</Pill> : <span className="note">—</span>}
+                {x.mood_note && <div className="note">{x.mood_note}</div>}</td>
+              <td data-l="Aspirations">{x.aspirations || <span className="note">—</span>}</td>
+              <td data-l="Onsite">{vs.length ? vs.map(v => (
+                <div key={v.id} className="nowrap">
+                  <Pill tone={v.start_date <= t0 ? 'ok' : ''}>{v.status}{v.start_date <= t0 ? ' · now' : ''}</Pill>{' '}
+                  {v.destination || 'NL'} · {fmt(v.start_date)}{v.end_date ? ' – ' + fmt(v.end_date) : ''}
+                </div>
+              )) : <span className="note">{p.org === 'TCS' ? 'None planned' : '—'}</span>}</td>
+            </tr>
+          )
+        })}</tbody>
+      </table></div>
+    </div>
   )
 }
