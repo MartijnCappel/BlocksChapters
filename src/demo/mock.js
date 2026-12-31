@@ -3,7 +3,7 @@
 // triggers, so the demo behaves like the real app. Data stays in this browser.
 import { seed } from './seed.js'
 
-const KEY = 'blocks-chapters-demo-v15'
+const KEY = 'blocks-chapters-demo-v16'
 const today = () => new Date().toISOString().slice(0, 10)
 const now = () => new Date().toISOString()
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36))
@@ -67,6 +67,7 @@ const P = {
   mood_log: { read: r => canSee(r.person_id), insert: r => canSee(r.person_id), update: () => false, del: r => canSee(r.person_id) && (r.author_id === myId() || isOwner()) },
   performance_log: { read: r => canManage(r.person_id), insert: r => canManage(r.person_id), update: () => false, del: r => canManage(r.person_id) && (r.author_id === myId() || isOwner()) },
   appraisals: { read: r => canManage(r.person_id) || (r.person_id === myId() && (r.shared || r.self_added)), insert: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added), update: r => canManage(r.person_id), del: r => canManage(r.person_id) || (r.person_id === myId() && r.self_added) },
+  learning_goals: { read: r => canSee(r.person_id), insert: r => r.person_id === myId() || isOwner(), update: r => r.person_id === myId() || isOwner(), del: () => isOwner() },
   knowledge: { read: r => canSee(r.person_id), insert: r => r.person_id === myId() || isOwner(), update: r => r.person_id === myId() || isOwner() || leadsChapterOf(r.person_id), del: r => r.person_id === myId() || isOwner() },
   onsite_visits: { read: r => canSee(r.person_id), insert: r => manageOnsite(r.person_id), update: r => manageOnsite(r.person_id), del: () => isOwner() },
   onsite_log: { read: r => canSee(r.person_id), insert: () => false, update: () => false, del: () => false },
@@ -85,7 +86,7 @@ const P = {
 }
 const KEYS = {
   people: ['id'], person_details: ['person_id'], person_assessment: ['person_id'], person_history: ['id'], mood_log: ['id'], performance_log: ['id'],
-  appraisals: ['id'], peer_ratings: ['id'], external_feedback: ['id'], knowledge: ['id'], onsite_visits: ['id'], onsite_log: ['id'], blocks: ['id'], chapters: ['id'],
+  appraisals: ['id'], peer_ratings: ['id'], external_feedback: ['id'], knowledge: ['id'], learning_goals: ['id'], onsite_visits: ['id'], onsite_log: ['id'], blocks: ['id'], chapters: ['id'],
   it_items: ['id'], it_item_blocks: ['item_id', 'block_id'], it_item_log: ['id'], chapter_goals: ['id'], chapter_goal_log: ['id'], it_item_assignees: ['item_id', 'block_id', 'person_id'],
   block_members: ['block_id', 'person_id', 'role'], chapter_members: ['chapter_id', 'person_id'],
 }
@@ -97,7 +98,8 @@ const DEFAULTS = {
   mood_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
   performance_log: () => ({ id: Date.now() + Math.random(), logged_on: today(), note: null, author_id: null, created_at: now() }),
   appraisals: () => ({ id: uuid(), appraisal_date: today(), period: null, rating: null, summary: null, shared: false, self_added: false, channel: null, attachment: null, author_id: null, created_at: now() }),
-  knowledge: () => ({ id: uuid(), category: 'Technical', tags: [], title: '', subtitle: null, level: 0, description: null, develop: false, development_wish: null, created_at: now(), updated_at: now() }),
+  learning_goals: () => ({ id: uuid(), area: null, goal: null, rag: 'Green', status: 'Active', started_on: today(), closed_on: null, created_at: now(), updated_at: now() }),
+  knowledge: () => ({ id: uuid(), category: 'Technical', area: null, tags: [], title: '', subtitle: null, level: 1, description: null, develop: false, development_wish: null, created_at: now(), updated_at: now() }),
   onsite_visits: () => ({ id: uuid(), destination: 'NL', start_date: today(), end_date: null, status: 'Proposed', note: null, created_by: null, created_at: now(), updated_at: now() }),
   onsite_log: () => ({ id: uuid(), visit_id: null, status: null, destination: null, start_date: null, end_date: null, note: null, author_id: null, created_at: now() }),
   external_feedback: () => ({ id: uuid(), from_name: null, channel: null, received_on: today(), score: null, comment: null, attachment: null, created_by: null, created_at: now() }),
@@ -118,6 +120,15 @@ const rlsError = t => ({ message: `new row violates row-level security policy fo
 
 // ---------------------------------------------------------------- guards and triggers
 function beforeWrite(t, row, old) {
+  if (t === 'learning_goals') {
+    if (old) { row.person_id = old.person_id; row.updated_at = now(); if (row.status !== 'Active' && old.status === 'Active') row.closed_on = today(); if (row.status === 'Active') row.closed_on = null }
+    if (row.status === 'Active' && db.learning_goals.filter(g => g.person_id === row.person_id && g.status === 'Active' && g.id !== row.id).length >= 3) return 'You can have at most 3 active learning goals. Complete or cancel one first.'
+  }
+  if (t === 'knowledge') {
+    if (!(row.level >= 1 && row.level <= 4)) return 'Level must be 1 to 4'
+    const k = x => [x.person_id, x.category, (x.area || '').toLowerCase(), x.title.toLowerCase()].join('|')
+    if (db.knowledge.some(x => x.id !== row.id && k(x) === k(row))) return 'This topic is already rated'
+  }
   if (['people', 'person_details', 'person_assessment', 'blocks', 'chapters', 'it_items'].includes(t) && old) row.updated_at = now()
   if (t === 'it_items' && !old) row.created_by = myId() || row.created_by
   if (t === 'it_item_blocks') {
@@ -242,7 +253,7 @@ function cascadeDelete(t, row) {
     db.chapter_members = db.chapter_members.filter(m => m.chapter_id !== row.id)
   }
   if (t === 'people') {
-    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'external_feedback', 'knowledge', 'onsite_visits', 'onsite_log', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
+    for (const tt of ['person_details', 'person_assessment', 'person_history', 'mood_log', 'performance_log', 'appraisals', 'external_feedback', 'knowledge', 'learning_goals', 'onsite_visits', 'onsite_log', 'block_members', 'chapter_members']) db[tt] = db[tt].filter(r => r.person_id !== row.id)
     db.peer_ratings = db.peer_ratings.filter(r => r.person_id !== row.id && r.rater_id !== row.id)
     db.it_item_assignees = db.it_item_assignees.filter(r => r.person_id !== row.id)
     db.chapters.forEach(c => { if (c.lead_id === row.id) c.lead_id = null })

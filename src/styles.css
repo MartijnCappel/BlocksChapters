@@ -595,3 +595,51 @@ h2 .link.small { all: unset; cursor: pointer; font: 500 13px Inter, sans-serif; 
 .give select[name=person] { flex: 1 1 260px; min-width: 240px }
 .pill.ok { background: light-dark(#e2f4ea, #10301f); color: light-dark(#006b3f, #6fd39d) }
 .pulse td { vertical-align: top }
+
+/* T-shaped profile */
+.tshape .tintro { max-width: 70ch; margin: 4px 0 14px }
+.tsum { display: flex; flex-wrap: wrap; gap: 14px 36px; align-items: center; background: var(--mist); border-radius: 14px; padding: 14px 18px; margin-bottom: 16px }
+.tsum > div:not(.tviz) { display: grid } .tsum b { font: 700 20px/1.15 'Space Grotesk', sans-serif } .tsum span { font-size: 13px; color: var(--mute) }
+.tviz { position: relative; width: 44px; height: 44px; flex: none }
+.tviz i { position: absolute; background: var(--brand); border-radius: 3px }
+.tviz .th { left: 0; right: 0; top: 0; height: 10px } .tviz .tv { left: 17px; width: 10px; top: 0; bottom: 0 }
+.goals { border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-bottom: 14px }
+.goals h4 { margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline }
+.goal { border-left: 5px solid var(--line); background: var(--bg); border-radius: 10px; padding: 10px 12px; margin: 8px 0; box-shadow: 0 1px 0 var(--line) }
+.goal.rag-Green { border-left-color: #1f9d55 } .goal.rag-Amber { border-left-color: #f0a500 } .goal.rag-Red { border-left-color: var(--red, #d23c2a) }
+.goal-h { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center }
+.goal textarea { width: 100%; margin-top: 8px; box-sizing: border-box }
+.goal-act { margin-top: 6px; gap: 8px }
+.ragpick button[aria-checked=true].r-Green { background: #1f9d55; color: #fff } .ragpick button[aria-checked=true].r-Amber { background: #f0a500; color: #1b1b1b } .ragpick button[aria-checked=true].r-Red { background: var(--red, #d23c2a); color: #fff }
+.ragdot { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px }
+.ragdot::before { content: ''; width: 10px; height: 10px; border-radius: 50% }
+.ragdot.r-Green::before { background: #1f9d55 } .ragdot.r-Amber::before { background: #f0a500 } .ragdot.r-Red::before { background: var(--red, #d23c2a) }
+.goal-hist { margin-top: 8px } .goal-hist summary { cursor: pointer; color: var(--mute); font-weight: 600; font-size: 14px }
+.tlegend { margin: 4px 0 10px }
+.tcat { border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; background: var(--bg) }
+.tcat > summary, .tarea > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 16px }
+.tcat > summary::-webkit-details-marker, .tarea > summary::-webkit-details-marker { display: none }
+.tcat > summary::before, .tarea > summary::before { content: '›'; display: inline-block; transition: transform .15s; font-weight: 700; color: var(--brand) }
+.tcat[open] > summary::before, .tarea[open] > summary::before { transform: rotate(90deg) }
+.tcat > summary .tname { font: 700 18px 'Space Grotesk', sans-serif }
+.tcount { margin-left: auto; font-size: 13px; color: var(--mute); font-weight: 600; white-space: nowrap }
+.tarea { border-top: 1px solid var(--line); margin: 0 12px }
+.tarea > summary { padding: 10px 6px; align-items: center } .tarea > summary .tname { font-weight: 600 }
+.tmeter { width: 90px; height: 6px; background: var(--mist); border-radius: 9px; overflow: hidden; margin-left: auto } .tmeter i { display: block; height: 100%; background: var(--brand) }
+.tarea > summary .tcount { margin-left: 0 }
+.ttopics { padding: 0 6px 10px 22px }
+.ttopic { display: grid; grid-template-columns: 1fr auto 32px; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line) }
+.ttopic:last-of-type { border-bottom: 0 }
+.ttopic .tt { all: unset; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; padding: 2px 0 }
+.ttopic .tt:focus-visible { outline: 2px solid var(--brand); border-radius: 4px }
+.ttopic .tt:hover > span:nth-child(2) { text-decoration: underline }
+.tchev { color: var(--mute); transition: transform .15s; display: inline-block; width: 10px } .ttopic.open .tchev { transform: rotate(90deg) }
+.ttopic.unrated .tt { color: var(--mute) }
+.ttopic.dev { background: color-mix(in srgb, #f3c000 9%, transparent); border-radius: 6px; padding-left: 6px; padding-right: 6px }
+.goaltag { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; background: #f3c000; color: #1b1b1b; border-radius: 99px; padding: 1px 8px; margin-left: 6px }
+.tlv button { min-width: 34px } .tlvro { font-size: 14px; white-space: nowrap }
+.tinfo { grid-column: 1 / -1; background: var(--mist); border-radius: 10px; padding: 10px 14px; margin: 2px 0 6px }
+.tinfo p { margin: 0 0 6px }
+.towntopic { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px }
+.towntopic input { flex: 1 1 200px }
+@media (max-width: 640px) { .ttopic { grid-template-columns: 1fr 32px } .ttopic .tlv, .ttopic .tlvro { grid-column: 1; grid-row: 2 } .tmeter { width: 60px } }

@@ -1,3 +1,4 @@
+import { KNOWLEDGE_CATS } from './tshape.js'
 import { useEffect, useState } from 'react'
 import { supabase, MOOD, PERF, PLANS, RAG_LABEL, fmt, tenure, today, byRelevance } from '../lib.js'
 import { useApp, OrgTag, Pill, Empty, BlockLink, link, Tabs, matchPerson, FigButton } from '../ui.jsx'
@@ -212,14 +213,16 @@ function Work({ scope, filter }) {
 }
 
 // Knowledge of the people you're responsible for: who knows what, at which level, and who wants to grow where
-const KLEVELS = ['None', 'Basic', 'Working', 'Advanced', 'Expert']
-const KCATS = ['Technical', 'Functional', 'Soft Skills', 'Other']
+const KLEVELS = ['', 'Basic', 'Working', 'Advanced', 'Expert']
+const KCATS = KNOWLEDGE_CATS
+const noNum = a => (a || '').replace(/^\d · /, '')
 function KnowledgeDash({ scope, filter }) {
   const d = useApp()
   const [rows, setRows] = useState(null)
   const [focus, setFocus] = useState(null)
   const [cat, setCat] = useState('')
-  const [tag, setTag] = useState('')
+  const [tag, setTag] = useState('')   // area
+  const [goals, setGoals] = useState([])
   const [q, setQ] = useState('')
   const [min, setMin] = useState(0)
   const ids = scope.people.filter(p => p.active).map(p => p.id)
@@ -227,81 +230,82 @@ function KnowledgeDash({ scope, filter }) {
   useEffect(() => {
     if (!ids.length) { setRows([]); return }
     supabase.from('knowledge').select('*').in('person_id', ids).then(r => setRows(r.data || []))
+    supabase.from('learning_goals').select('*').in('person_id', ids).eq('status', 'Active').then(r => setGoals(r.data || []))
   }, [idKey]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!rows) return <section className="band"><p className="note">Loading knowledge…</p></section>
   const pname = id => d.people.find(p => p.id === id)?.name || '—'
-  const tags = [...new Set(rows.flatMap(k => k.tags))].sort()
-  const match = k => (!cat || k.category === cat) && (!tag || k.tags.includes(tag)) && k.level >= min
-    && (!q || (k.title + ' ' + (k.subtitle || '') + ' ' + k.tags.join(' ')).toLowerCase().includes(q.toLowerCase()))
+  const tags = [...new Set(rows.filter(k => !cat || k.category === cat).map(k => k.area).filter(Boolean))].sort()
+  const match = k => (!cat || k.category === cat) && (!tag || k.area === tag) && k.level >= min
+    && (!q || (k.title + ' ' + (k.area || '')).toLowerCase().includes(q.toLowerCase()))
   const list = rows.filter(match)
   // one line per topic (title · subtitle), with the people and their level
   const topics = {}
   for (const k of list) {
-    const key = k.title + (k.subtitle ? ' · ' + k.subtitle : '')
-    ;(topics[key] ||= { key, category: k.category, tags: new Set(), people: [] }).people.push(k)
-    k.tags.forEach(t => topics[key].tags.add(t))
+    const key = k.title
+    ;(topics[key] ||= { key, category: k.category, area: k.area, people: [] }).people.push(k)
   }
   const T = Object.values(topics).sort((a, b) => b.people.length - a.people.length || a.key.localeCompare(b.key))
-  const devs = list.filter(k => k.develop).sort((a, b) => pname(a.person_id).localeCompare(pname(b.person_id)))
+  const devs = goals.filter(g => (!cat || g.category === cat) && (!tag || g.area === tag)).sort((a, b) => pname(a.person_id).localeCompare(pname(b.person_id)))
+  const goalTopics = new Set(devs.map(g => g.topic))
   const withK = new Set(rows.map(k => k.person_id)).size
   const experts = list.filter(k => k.level >= 3).length
   const singleT = T.filter(t => t.people.filter(k => k.level >= 3).length === 1)
   const single = singleT.length
-  const shownT = focus === 'single' ? singleT : focus === 'experts' ? T.filter(t => t.people.some(k => k.level >= 3)) : focus === 'dev' ? T.filter(t => t.people.some(k => k.develop)) : T
+  const shownT = focus === 'single' ? singleT : focus === 'experts' ? T.filter(t => t.people.some(k => k.level >= 3)) : focus === 'dev' ? T.filter(t => goalTopics.has(t.key)) : T
   const F = (k, children, big) => <FigButton big={big} on={focus === k} onClick={() => setFocus(f => (f === k ? null : k))}>{children}</FigButton>
   return (<>
     <section className="band hero">
       <div className="figs">
         {F(null, <><div className="big">{T.length}</div><span>topics</span></>, true)}
-        <div className="fig"><b>{withK} / {ids.length}</b><span>people filled in knowledge</span></div>
+        <div className="fig"><b>{withK} / {ids.length}</b><span>people filled in their T-shape</span></div>
         {F('experts', <><b>{experts}</b><span>at level 3–4</span></>)}
         {F('single', <><b>{single}</b><span>topics with one expert only</span></>)}
-        {F('dev', <><b>{devs.length}</b><span>development points</span></>)}
+        {F('dev', <><b>{devs.length}</b><span>active learning goals</span></>)}
       </div>
     </section>
     {filter}
     <section className="band">
       <div className="bar kfilters">
         <select aria-label="Category" value={cat} onChange={e => setCat(e.target.value)}><option value="">All categories</option>{KCATS.map(c => <option key={c}>{c}</option>)}</select>
-        <select aria-label="Tag" value={tag} onChange={e => setTag(e.target.value)}><option value="">All tags</option>{tags.map(t => <option key={t}>{t}</option>)}</select>
-        <select aria-label="Minimum level" value={min} onChange={e => setMin(Number(e.target.value))}>{KLEVELS.map((l, i) => <option key={i} value={i}>{i ? `Level ${i}+ (${l})` : 'Any level'}</option>)}</select>
-        <input className="grow" type="search" placeholder="Search topic or tag, e.g. Kafka" aria-label="Search knowledge" value={q} onChange={e => setQ(e.target.value)} />
+        <select aria-label="Area" value={tag} onChange={e => setTag(e.target.value)}><option value="">All areas</option>{tags.map(t => <option key={t} value={t}>{noNum(t)}</option>)}</select>
+        <select aria-label="Minimum level" value={min} onChange={e => setMin(Number(e.target.value))}>{KLEVELS.map((l, i) => <option key={i} value={i}>{i > 1 ? `Level ${i}+ (${l})` : 'Any level'}</option>)}</select>
+        <input className="grow" type="search" placeholder="Search topic or area, e.g. Kafka" aria-label="Search knowledge" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       <h2>Who knows what {focus && <span className="n">{shownT.length}</span>}</h2>
-      {focus && <div className="drill-h focus"><b>{{ experts: 'Topics with someone at level 3–4', single: 'Topics with only one expert (level 3–4)', dev: 'Topics someone wants to develop' }[focus]}</b><button type="button" className="link" onClick={() => setFocus(null)}>Show all topics</button></div>}
+      {focus && <div className="drill-h focus"><b>{{ experts: 'Topics with someone at level 3–4', single: 'Topics with only one expert (level 3–4)', dev: 'Topics that are someone’s learning goal' }[focus]}</b><button type="button" className="link" onClick={() => setFocus(null)}>Show all topics</button></div>}
       {shownT.length ? (
         <div className="scroll"><table className="stack">
-          <thead><tr><th>Topic</th><th>Category</th><th>Tags</th><th className="num">People</th><th>Levels 0–4</th><th>People and level</th></tr></thead>
+          <thead><tr><th>Topic</th><th>Category · area</th><th className="num">People</th><th>Levels 1–4</th><th>People and level</th></tr></thead>
           <tbody>{shownT.map(t => (
             <tr key={t.key}>
               <td data-l="Topic"><b>{t.key}</b></td>
-              <td data-l="Category">{t.category}</td>
-              <td data-l="Tags">{[...t.tags].map(x => <span key={x} className="lab">{x}</span>)}</td>
+              <td data-l="Category · area">{t.category}{t.area && <div className="note">{noNum(t.area)}</div>}</td>
               <td data-l="People" className="num">{t.people.length}</td>
-              <td data-l="Levels"><span className="lvlbar">{[0, 1, 2, 3, 4].map(i => { const n = t.people.filter(k => k.level === i).length; return <span key={i} className={'lv l' + i + (n ? '' : ' z')} title={`Level ${i} (${KLEVELS[i]}): ${n}`}>{n || ''}</span> })}</span></td>
+              <td data-l="Levels"><span className="lvlbar">{[1, 2, 3, 4].map(i => { const n = t.people.filter(k => k.level === i).length; return <span key={i} className={'lv l' + i + (n ? '' : ' z')} title={`Level ${i} (${KLEVELS[i]}): ${n}`}>{n || ''}</span> })}</span></td>
               <td data-l="People and level">{t.people.sort((a, b) => b.level - a.level).map(k => (
-                <a key={k.id} className="kp" href={link('people/' + k.person_id)} title={k.description || ''}>{pname(k.person_id)} <b>{k.level}</b>{k.develop ? ' ↗' : ''}</a>
+                <a key={k.id} className="kp" href={link('people/' + k.person_id)} title={k.description || ''}>{pname(k.person_id)} <b>{k.level}</b>{goals.some(g => g.person_id === k.person_id && g.topic === k.title) ? ' ↗' : ''}</a>
               ))}</td>
             </tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty title="No knowledge yet">{rows.length ? 'Nothing matches these filters.' : 'The people you’re responsible for haven’t added knowledge yet. They do that on the Knowledge tab of their profile.'}</Empty>}
-      <p className="note">↗ = development point. Click a name to open the profile.</p>
+      ) : <Empty title="No knowledge yet">{rows.length ? 'Nothing matches these filters.' : 'The people you’re responsible for haven’t added knowledge yet. They do that on the T-shaped tab of their profile.'}</Empty>}
+      <p className="note">↗ = learning goal. Click a name to open the profile.</p>
 
-      <h2 className="mt">Development points</h2>
+      <h2 className="mt">Learning goals</h2>
       {devs.length ? (
         <div className="scroll"><table className="stack">
-          <thead><tr><th>Person</th><th>Topic</th><th className="num">Level</th><th>Wish</th></tr></thead>
-          <tbody>{devs.map(k => (
+          <thead><tr><th>Person</th><th>Topic</th><th className="num">Level now</th><th>How it’s going</th><th>Plan</th></tr></thead>
+          <tbody>{devs.map(k => { const lv = rows.find(r => r.person_id === k.person_id && r.title === k.topic)?.level; return (
             <tr key={k.id} className="click" tabIndex={0} onClick={() => { location.hash = '#/people/' + k.person_id }} onKeyDown={e => e.key === 'Enter' && (location.hash = '#/people/' + k.person_id)}>
               <td data-l="Person"><b>{pname(k.person_id)}</b></td>
-              <td data-l="Topic">{k.title}{k.subtitle && ' · ' + k.subtitle} <span className="note">{k.category}</span></td>
-              <td data-l="Level" className="num">{k.level}</td>
-              <td data-l="Wish">{k.development_wish || <span className="note">No wish written yet</span>}</td>
+              <td data-l="Topic">{k.topic} <span className="note">{k.category}{k.area ? ' · ' + noNum(k.area) : ''}</span></td>
+              <td data-l="Level now" className="num">{lv || '—'}</td>
+              <td data-l="How it’s going"><span className={'ragdot r-' + k.rag}>{k.rag}</span></td>
+              <td data-l="Plan">{k.goal || <span className="note">No plan written yet</span>}</td>
             </tr>
-          ))}</tbody>
+          ) })}</tbody>
         </table></div>
-      ) : <p className="empty">No development points{list.length !== rows.length ? ' for these filters' : ''}.</p>}
+      ) : <p className="empty">No active learning goals{cat || tag ? ' for these filters' : ''}.</p>}
     </section>
   </>)
 }

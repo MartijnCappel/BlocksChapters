@@ -208,14 +208,24 @@ export function seed() {
     { id: 'ol2', visit_id: 'os1', person_id: 'p2', status: 'Approved', destination: 'NL', start_date: d(40), end_date: d(130), note: 'Status Proposed → Approved', author_id: 'p0', created_at: d(-20) + 'T09:00:00Z' },
     { id: 'ol3', visit_id: 'os1', person_id: 'p2', status: 'VISA', destination: 'NL', start_date: d(40), end_date: d(130), note: 'Status Approved → VISA', author_id: 'p0', created_at: d(-5) + 'T09:00:00Z' },
   ]
-  const kn = (id, person_id, category, tags, title, subtitle, level, description, develop = false, development_wish = null) =>
-    ({ id, person_id, category, tags, title, subtitle, level, description, develop, development_wish, created_at: d(-60) + 'T09:00:00Z', updated_at: d(-10) + 'T09:00:00Z' })
+  const kn = (id, person_id, category, area, title, level, description = null) =>
+    ({ id, person_id, category, area, tags: [], title, subtitle: null, level, description, develop: false, development_wish: null, created_at: d(-60) + 'T09:00:00Z', updated_at: d(-10) + 'T09:00:00Z' })
   const knowledge = [
-    kn('k1', 'p2', 'Technical', ['Java BE'], 'Java', 'Spring Boot', 4, 'Built the fraud scoring service; mentors two juniors.'),
-    kn('k2', 'p2', 'Technical', ['Java BE', 'Security'], 'Kafka', 'Event streaming', 2, 'Used in the payments stream.', true, 'Reach level 3: Confluent course in Q1 and own the topic design for the new stream.'),
-    kn('k3', 'p2', 'Functional', ['Test QA'], 'Payments', 'SEPA', 3, 'Knows the SEPA flows end to end.'),
-    kn('k4', 'p2', 'Soft Skills', [], 'Presenting', null, 2, null, true, 'Present at the chapter demo twice this year.'),
-    kn('k5', 'p6', 'Technical', ['Mainframe'], 'COBOL', 'DB2', 3, 'Batch programs for settlements.'),
+    kn('k1', 'p2', 'Technical', 'Java backend', 'Spring Boot', 4, 'Built the fraud scoring service; mentors two juniors.'),
+    kn('k2', 'p2', 'Technical', 'Java backend', 'Messaging (Kafka, MQ)', 2),
+    kn('k3', 'p2', 'Technical', 'Java backend', 'Core Java', 4),
+    kn('k4', 'p2', 'Functional', '3 · Order processing', 'Order routing', 3),
+    kn('k5', 'p2', 'Functional', '4 · Clearing & settlement', 'Settlement', 2),
+    kn('k6', 'p2', 'Soft Skills', 'Communication', 'Engaging in discussions', 2),
+    kn('k7', 'p2', 'Soft Skills', 'Feedback & learning', 'Giving feedback', 3),
+    kn('k8', 'p2', 'Organization', 'TCS', 'Working onsite and offshore', 3),
+    kn('k9', 'p6', 'Technical', 'Mainframe', 'COBOL', 3, 'Batch programs for settlements.'),
+    kn('k10', 'p6', 'Technical', 'Mainframe', 'DB2', 2),
   ]
-  return { knowledge, external_feedback: [], files: {}, onsite_visits, onsite_log, it_item_assignees, chapter_goals, chapter_goal_log, it_items, it_item_blocks, it_item_log, users, people, person_details, person_assessment, person_history, mood_log, performance_log, appraisals, peer_ratings, blocks, chapters, block_members, chapter_members }
+  const learning_goals = [
+    { id: 'lg1', person_id: 'p2', category: 'Technical', area: 'Java backend', topic: 'Messaging (Kafka, MQ)', goal: 'Reach level 3: Confluent course in Q1 and own the topic design for the new stream.', rag: 'Amber', status: 'Active', started_on: d(-40), closed_on: null, created_at: d(-40) + 'T09:00:00Z', updated_at: d(-5) + 'T09:00:00Z' },
+    { id: 'lg2', person_id: 'p2', category: 'Soft Skills', area: 'Communication', topic: 'Engaging in discussions', goal: 'Bring my own proposal to two refinements per sprint.', rag: 'Green', status: 'Active', started_on: d(-20), closed_on: null, created_at: d(-20) + 'T09:00:00Z', updated_at: d(-20) + 'T09:00:00Z' },
+    { id: 'lg3', person_id: 'p2', category: 'Technical', area: 'Java backend', topic: 'Spring Boot', goal: 'Get to expert level on the fraud service.', rag: 'Green', status: 'Completed', started_on: d(-200), closed_on: d(-60), created_at: d(-200) + 'T09:00:00Z', updated_at: d(-60) + 'T09:00:00Z' },
+  ]
+  return { knowledge, learning_goals, external_feedback: [], files: {}, onsite_visits, onsite_log, it_item_assignees, chapter_goals, chapter_goal_log, it_items, it_item_blocks, it_item_log, users, people, person_details, person_assessment, person_history, mood_log, performance_log, appraisals, peer_ratings, blocks, chapters, block_members, chapter_members }
 }
